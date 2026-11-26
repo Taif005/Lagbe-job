@@ -21,7 +21,7 @@ import {
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import './styles.css'
 
-type Page = 'home' | 'login' | 'forgot' | 'practice' | 'contact' | 'admin' | 'admin-dashboard'
+type Page = 'home' | 'login' | 'register' | 'forgot' | 'practice' | 'contact' | 'admin' | 'admin-dashboard' | 'profile'
 type Role = 'applicant' | 'recruiter' | 'admin'
 type NoticeType = 'success' | 'error' | 'info'
 
@@ -92,6 +92,8 @@ function App() {
   })
   const [adminStatsLoading, setAdminStatsLoading] = useState(false)
   const [adminStatsError, setAdminStatsError] = useState('')
+  const [profileData, setProfileData] = useState<Record<string, string>>({})
+
 
   const showNotice = (
     message: string,
@@ -178,6 +180,127 @@ function App() {
     }
   }
 
+  const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    clearNotice()
+
+    if (!supabase) {
+      showNotice(
+        'Supabase is not configured. Please check your .env.local file.',
+        'error',
+      )
+      return
+    }
+
+    const form = new FormData(e.currentTarget)
+    const fullName = String(form.get('fullName') || '').trim()
+    const email = String(form.get('email') || '').trim().toLowerCase()
+    const password = String(form.get('password') || '')
+    const confirmPassword = String(form.get('confirmPassword') || '')
+    const selectedRole = role === 'recruiter' ? 'recruiter' : 'employee'
+
+    if (role === 'admin') {
+      showNotice('Administrator accounts cannot be created through public registration.', 'error')
+      return
+    }
+
+    if (fullName.length < 2) {
+      showNotice('Please enter your full name.', 'error')
+      return
+    }
+
+    if (password.length < 8) {
+      showNotice('Use a password with at least 8 characters.', 'error')
+      return
+    }
+
+    if (password !== confirmPassword) {
+      showNotice('The passwords do not match.', 'error')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          // Supabase sends the verification email when Confirm email is enabled.
+          data: {
+            full_name: fullName,
+            role: selectedRole,
+          },
+          emailRedirectTo: `${window.location.origin}/`,
+        },
+      })
+
+      if (error) {
+        showNotice(error.message, 'error')
+        return
+      }
+
+      if (!data.user) {
+        showNotice('Registration could not be completed. Please try again.', 'error')
+        return
+      }
+
+      if (!data.session) {
+        showNotice(
+          'Registration received! Please open the verification link sent to your email. After verifying, return here and sign in. You will not need to verify again on future sign-ins.',
+          'success',
+        )
+        return
+      }
+
+      // If Supabase is configured to allow immediate sessions, the database trigger
+      // still creates the profile. Do not allow public signup to assign admin.
+      showNotice(
+        'Your account was created. You can now sign in with your new account.',
+        'success',
+      )
+      setPage('login')
+    } catch {
+      showNotice('Something went wrong during registration. Please try again.', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSaveProfile = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    clearNotice()
+    if (!supabase) {
+      showNotice('Supabase is not configured.', 'error')
+      return
+    }
+    const { data: userResult, error: userError } = await supabase.auth.getUser()
+    if (userError || !userResult.user) {
+      showNotice('Please sign in again to edit your profile.', 'error')
+      return
+    }
+    const form = new FormData(e.currentTarget)
+    const values: Record<string, string> = {}
+    ;['full_name', 'phone', 'location', 'headline', 'education', 'skills', 'experience',
+      'company_name', 'designation', 'company_location', 'company_website', 'company_description',
+      'profile_photo_url', 'company_logo_url'].forEach((key) => {
+      values[key] = String(form.get(key) || '').trim()
+    })
+    setLoading(true)
+    try {
+      const { error } = await supabase.from('profiles').update(values).eq('id', userResult.user.id)
+      if (error) {
+        showNotice(`Could not save your profile: ${error.message}`, 'error')
+        return
+      }
+      setProfileData((current) => ({ ...current, ...values }))
+      showNotice('Your profile has been saved successfully.', 'success')
+    } catch {
+      showNotice('Unable to save your profile. Please try again.', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     clearNotice()
@@ -247,6 +370,9 @@ function App() {
         return
       }
 
+      setProfileData(Object.fromEntries(
+        Object.entries(profile as Record<string, unknown>).map(([key, value]) => [key, value == null ? '' : String(value)]),
+      ))
       if (role === 'admin') {
         setPage('admin-dashboard')
         setNotice('')
@@ -254,10 +380,10 @@ function App() {
         await loadAdminDashboard()
         window.scrollTo({ top: 0, behavior: 'smooth' })
       } else {
-        showNotice(
-          'Login successful! Your account is authenticated. The applicant/recruiter dashboard is not implemented yet.',
-          'success',
-        )
+        setPage('profile')
+        setNotice('')
+        setMobileMenuOpen(false)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
       }
     } catch {
       showNotice('Something went wrong while signing in. Please try again.', 'error')
@@ -376,6 +502,130 @@ function App() {
       </p>
     ) : null
 
+  const renderRegister = () => (
+    <section className="subpage">
+      <button type="button" className="back-link" onClick={() => go('login')}>
+        <ChevronRight size={16} className="back-chevron" />
+        Back to sign in
+      </button>
+
+      <div className="auth-layout">
+        <aside className="auth-aside">
+          <p className="eyebrow"><Sparkles size={15} /> START YOUR JOURNEY</p>
+          <h2>
+            Create your account and take the <em>next step.</em>
+          </h2>
+          <p>
+            Join Job Hunt to explore opportunities or connect with candidates.
+            Verify your email once, then sign in normally on future visits.
+          </p>
+          <div className="aside-note">
+            <ShieldCheck size={22} />
+            <div>
+              <strong>Email verification protects your account</strong>
+              <p>We will ask you to verify your email when you register for the first time.</p>
+            </div>
+          </div>
+        </aside>
+
+        <div className="auth-card">
+          <div className="auth-mark"><Users size={27} /></div>
+          <p className="eyebrow">CREATE YOUR ACCOUNT</p>
+          <h1>{role === 'recruiter' ? 'Recruiter registration' : 'Applicant registration'}</h1>
+          <p className="muted-copy">Choose your account type and enter your details below.</p>
+
+          <div className="role-switch">
+            <button
+              type="button"
+              className={role === 'applicant' ? 'active' : ''}
+              onClick={() => { setRole('applicant'); clearNotice() }}
+            >
+              <Users size={17} /> Applicant
+            </button>
+            <button
+              type="button"
+              className={role === 'recruiter' ? 'active' : ''}
+              onClick={() => { setRole('recruiter'); clearNotice() }}
+            >
+              <Building2 size={17} /> Recruiter
+            </button>
+          </div>
+
+          <form onSubmit={handleRegister}>
+            <label htmlFor="register-full-name">Full name</label>
+            <input
+              id="register-full-name"
+              name="fullName"
+              type="text"
+              placeholder="Your full name"
+              autoComplete="name"
+              minLength={2}
+              maxLength={100}
+              required
+            />
+
+            <label htmlFor="register-email">Email address</label>
+            <input
+              id="register-email"
+              name="email"
+              type="email"
+              placeholder="you@example.com"
+              autoComplete="email"
+              required
+            />
+
+            <label htmlFor="register-password">Password</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+
+            <label htmlFor="register-confirm-password">Confirm password</label>
+            <input
+              id="register-confirm-password"
+              name="confirmPassword"
+              type="password"
+              placeholder="Enter the password again"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+
+            <button className="button button-dark full-width" type="submit" disabled={loading}>
+              {loading ? 'Creating account...' : 'Create account'}
+              {!loading && <ArrowRight size={17} />}
+            </button>
+          </form>
+
+          {renderNotice()}
+
+          <p className="auth-footnote">
+            Already registered?{' '}
+            <button
+              type="button"
+              className="inline-link"
+              onClick={() => {
+                go('login')
+              }}
+            >
+              Sign in
+            </button>
+          </p>
+
+          <div className="auth-security">
+            <ShieldCheck size={16} />
+            Your password is handled securely by Supabase Auth.
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+
   const renderAdminDashboard = () => (
     <section className="subpage">
       <div className="section-wrap">
@@ -471,6 +721,69 @@ function App() {
       </div>
     </section>
   )
+
+  const renderProfile = () => {
+    const isRecruiter = role === 'recruiter'
+    return (
+      <section className="subpage profile-page">
+        <div className="section-wrap">
+          <button type="button" className="back-link" onClick={() => go('home')}>
+            <ChevronRight size={16} className="back-chevron" /> Back to home
+          </button>
+          <div className="section-heading">
+            <p className="eyebrow">{isRecruiter ? 'RECRUITER ACCOUNT' : 'APPLICANT ACCOUNT'}</p>
+            <h1>{isRecruiter ? 'Build your recruiter profile.' : 'Make your profile stand out.'}</h1>
+            <p>{isRecruiter ? 'Tell candidates about you and your company.' : 'Help employers understand your background and skills.'}</p>
+          </div>
+          {renderNotice()}
+          <form className="profile-form" onSubmit={handleSaveProfile}>
+            <section className="profile-card">
+              <h2>Personal information</h2>
+              <div className="profile-grid">
+                <label>Full name<input name="full_name" defaultValue={profileData.full_name || ''} required minLength={2} /></label>
+                <label>Phone number<input name="phone" type="tel" defaultValue={profileData.phone || ''} placeholder="+880..." /></label>
+                <label>Location<input name="location" defaultValue={profileData.location || ''} placeholder="Dhaka, Bangladesh" /></label>
+                <label>Profile photo URL<input name="profile_photo_url" type="url" defaultValue={profileData.profile_photo_url || ''} placeholder="https://..." /></label>
+              </div>
+            </section>
+            {isRecruiter ? (
+              <section className="profile-card">
+                <h2>Company information</h2>
+                <div className="profile-grid">
+                  <label>Company name<input name="company_name" defaultValue={profileData.company_name || ''} required /></label>
+                  <label>Your designation<input name="designation" defaultValue={profileData.designation || ''} placeholder="HR Manager, Recruiter..." /></label>
+                  <label>Company location<input name="company_location" defaultValue={profileData.company_location || ''} /></label>
+                  <label>Company website<input name="company_website" type="url" defaultValue={profileData.company_website || ''} placeholder="https://..." /></label>
+                  <label>Company logo URL<input name="company_logo_url" type="url" defaultValue={profileData.company_logo_url || ''} placeholder="https://..." /></label>
+                  <label className="profile-full">Company description<textarea name="company_description" rows={4} defaultValue={profileData.company_description || ''} /></label>
+                </div>
+              </section>
+            ) : (
+              <section className="profile-card">
+                <h2>Career information</h2>
+                <div className="profile-grid">
+                  <label className="profile-full">Professional headline<input name="headline" defaultValue={profileData.headline || ''} placeholder="e.g. Junior Frontend Developer" /></label>
+                  <label>Education<textarea name="education" rows={3} defaultValue={profileData.education || ''} placeholder="Degree, institution, graduation year" /></label>
+                  <label>Skills<textarea name="skills" rows={3} defaultValue={profileData.skills || ''} placeholder="React, communication, Excel..." /></label>
+                  <label className="profile-full">Experience<textarea name="experience" rows={4} defaultValue={profileData.experience || ''} placeholder="Work history, internships, projects, achievements" /></label>
+                </div>
+              </section>
+            )}
+            <div className="profile-actions">
+              <button className="button button-dark" type="submit" disabled={loading}>{loading ? 'Saving...' : 'Save profile'}</button>
+              <button className="button button-outline" type="button" onClick={async () => {
+                if (supabase) await supabase.auth.signOut()
+                setRole('applicant')
+                setProfileData({})
+                go('home')
+                showNotice('You have been signed out.', 'success')
+              }}>Sign out</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    )
+  }
 
   const renderLogin = () => (
     <section className="subpage">
@@ -621,11 +934,10 @@ function App() {
               <button
                 type="button"
                 className="inline-link"
-                onClick={() =>
-                  showNotice(
-                    'Registration is not implemented yet. We will add secure account creation next.',
-                  )
-                }
+                onClick={() => {
+                  setRole(role === 'recruiter' ? 'recruiter' : 'applicant')
+                  go('register')
+                }}
               >
                 Create an account
               </button>
@@ -1003,9 +1315,11 @@ function App() {
 
         {page === 'login' && renderLogin()}
 
+        {page === 'register' && renderRegister()}
+
         {page === 'admin' && renderLogin()}
 
-        {page === 'admin-dashboard' && renderAdminDashboard()}
+        {page === 'admin-dashboard' && renderAdminDashboard()}\n          {page === 'profile' && renderProfile()}
 
         {page === 'forgot' && (
           <section className="subpage">

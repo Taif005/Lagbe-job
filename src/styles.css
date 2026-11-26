@@ -1663,3 +1663,54 @@ form .button {
     grid-template-columns: 1fr;
   }
 }
+
+
+
+
+/* Job Hunt registration page additions — append to the END of src/styles.css */
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-card form label {
+  margin-top: 4px;
+}
+
+.auth-card form input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.auth-card .role-switch {
+  margin: 18px 0;
+}
+
+.auth-card .inline-notice {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .auth-layout {
+    gap: 24px;
+  }
+
+  .auth-card {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+/* Applicant and recruiter profile pages */
+.profile-page .section-heading { text-align: left; max-width: 760px; margin: 28px auto 24px; }
+.profile-form { max-width: 900px; margin: 0 auto 56px; display: grid; gap: 20px; }
+.profile-card { background: #fff; border: 1px solid #e4e8ee; border-radius: 18px; padding: 24px; }
+.profile-card h2 { margin: 0 0 20px; font-size: 1.2rem; }
+.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.profile-grid label { display: flex; flex-direction: column; gap: 8px; font-size: .92rem; font-weight: 600; color: #273449; }
+.profile-grid input, .profile-grid textarea { width: 100%; min-width: 0; border: 1px solid #d8dee8; border-radius: 10px; padding: 12px 13px; font: inherit; font-weight: 400; color: #172033; background: #fff; }
+.profile-grid input:focus, .profile-grid textarea:focus { outline: 2px solid #b7cdfd; border-color: #557ee8; }
+.profile-grid textarea { resize: vertical; }
+.profile-full { grid-column: 1 / -1; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 640px) { .profile-card { padding: 18px; } .profile-grid { grid-template-columns: 1fr; } .profile-full { grid-column: auto; } }
