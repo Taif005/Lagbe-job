@@ -21,7 +21,7 @@ import {
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import './styles.css'
 
-type Page = 'home' | 'login' | 'forgot' | 'practice' | 'contact' | 'admin'
+type Page = 'home' | 'login' | 'forgot' | 'practice' | 'contact' | 'admin' | 'admin-dashboard'
 type Role = 'applicant' | 'recruiter' | 'admin'
 type NoticeType = 'success' | 'error' | 'info'
 
@@ -82,6 +82,16 @@ function App() {
   const [practiceAnswer, setPracticeAnswer] = useState('')
   const [questionIndex, setQuestionIndex] = useState(0)
   const [savedJobs, setSavedJobs] = useState<string[]>([])
+  const [adminStats, setAdminStats] = useState({
+    users: 0,
+    applicants: 0,
+    recruiters: 0,
+    jobs: 0,
+    applications: 0,
+    messages: 0,
+  })
+  const [adminStatsLoading, setAdminStatsLoading] = useState(false)
+  const [adminStatsError, setAdminStatsError] = useState('')
 
   const showNotice = (
     message: string,
@@ -104,6 +114,68 @@ function App() {
   const openLogin = (selectedRole: Role = 'applicant') => {
     setRole(selectedRole)
     go(selectedRole === 'admin' ? 'admin' : 'login')
+  }
+
+  const loadAdminDashboard = async () => {
+    if (!supabase) {
+      setAdminStatsError('Supabase is not configured.')
+      return
+    }
+
+    setAdminStatsLoading(true)
+    setAdminStatsError('')
+
+    try {
+      // These are count-only queries; no personal records are downloaded.
+      const [usersResult, jobsResult, applicationsResult, messagesResult] =
+        await Promise.all([
+          supabase.from('profiles').select('id', { count: 'exact', head: true }),
+          supabase.from('jobs').select('id', { count: 'exact', head: true }),
+          supabase.from('applications').select('id', { count: 'exact', head: true }),
+          supabase.from('contact_messages').select('id', { count: 'exact', head: true }),
+        ])
+
+      const failed = [usersResult, jobsResult, applicationsResult, messagesResult]
+        .find((result) => result.error)
+
+      if (failed?.error) {
+        setAdminStatsError(
+          `Some dashboard totals could not be loaded. Check your Supabase table permissions and column names. Details: ${failed.error.message}`,
+        )
+      }
+
+      const usersCount = usersResult.count ?? 0
+      setAdminStats({
+        users: usersCount,
+        applicants: 0,
+        recruiters: 0,
+        jobs: jobsResult.count ?? 0,
+        applications: applicationsResult.count ?? 0,
+        messages: messagesResult.count ?? 0,
+      })
+
+      // Count role types separately so the labels match the roles in this project.
+      const [applicantResult, recruiterResult] = await Promise.all([
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'employee'),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'recruiter'),
+      ])
+
+      setAdminStats((current) => ({
+        ...current,
+        applicants: applicantResult.count ?? 0,
+        recruiters: recruiterResult.count ?? 0,
+      }))
+
+      if (applicantResult.error || recruiterResult.error) {
+        setAdminStatsError((current) =>
+          current || 'User totals loaded, but role-specific counts could not be loaded. Check your profiles role values and RLS policies.',
+        )
+      }
+    } catch {
+      setAdminStatsError('Could not load dashboard totals. Please try again.')
+    } finally {
+      setAdminStatsLoading(false)
+    }
   }
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -175,10 +247,18 @@ function App() {
         return
       }
 
-      showNotice(
-        'Login successful! Authentication is working. Your personalized dashboard still needs to be implemented.',
-        'success',
-      )
+      if (role === 'admin') {
+        setPage('admin-dashboard')
+        setNotice('')
+        setMobileMenuOpen(false)
+        await loadAdminDashboard()
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else {
+        showNotice(
+          'Login successful! Your account is authenticated. The applicant/recruiter dashboard is not implemented yet.',
+          'success',
+        )
+      }
     } catch {
       showNotice('Something went wrong while signing in. Please try again.', 'error')
     } finally {
@@ -295,6 +375,102 @@ function App() {
         {notice}
       </p>
     ) : null
+
+  const renderAdminDashboard = () => (
+    <section className="subpage">
+      <div className="section-wrap">
+        <div className="section-heading">
+          <p className="eyebrow"><ShieldCheck size={15} /> ADMINISTRATION</p>
+          <h1>Admin dashboard</h1>
+          <p>Monitor the Job Hunt platform from one place.</p>
+        </div>
+
+        <div className="admin-dashboard-toolbar">
+          <p className="muted-copy">Overview of records currently available in your Supabase database.</p>
+          <div className="admin-dashboard-actions">
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => void loadAdminDashboard()}
+              disabled={adminStatsLoading}
+            >
+              {adminStatsLoading ? 'Refreshing...' : 'Refresh totals'}
+            </button>
+            <button
+              type="button"
+              className="button button-dark"
+              onClick={async () => {
+                if (supabase) await supabase.auth.signOut()
+                setRole('applicant')
+                setPage('home')
+                setNotice('')
+                setAdminStatsError('')
+                showNotice('You have been signed out.', 'success')
+              }}
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+
+        {adminStatsError && (
+          <p className="inline-notice" role="status" data-type="error">{adminStatsError}</p>
+        )}
+
+        <div className="admin-stats-grid">
+          <article className="admin-stat-card">
+            <span className="admin-stat-icon"><Users size={22} /></span>
+            <p>Total profiles</p>
+            <strong>{adminStatsLoading ? '…' : adminStats.users}</strong>
+            <small>Records in profiles</small>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-icon"><Users size={22} /></span>
+            <p>Applicants</p>
+            <strong>{adminStatsLoading ? '…' : adminStats.applicants}</strong>
+            <small>Profiles with role employee</small>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-icon"><Building2 size={22} /></span>
+            <p>Recruiters</p>
+            <strong>{adminStatsLoading ? '…' : adminStats.recruiters}</strong>
+            <small>Profiles with role recruiter</small>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-icon"><Briefcase size={22} /></span>
+            <p>Job listings</p>
+            <strong>{adminStatsLoading ? '…' : adminStats.jobs}</strong>
+            <small>Records in jobs</small>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-icon"><FileText size={22} /></span>
+            <p>Applications</p>
+            <strong>{adminStatsLoading ? '…' : adminStats.applications}</strong>
+            <small>Records in applications</small>
+          </article>
+          <article className="admin-stat-card">
+            <span className="admin-stat-icon"><MessageCircle size={22} /></span>
+            <p>Contact messages</p>
+            <strong>{adminStatsLoading ? '…' : adminStats.messages}</strong>
+            <small>Records in contact_messages</small>
+          </article>
+        </div>
+
+        <div className="admin-panel">
+          <div>
+            <h2>Next management tools</h2>
+            <p className="muted-copy">The overview above is connected to database counts. These management features still need their own secure views and actions.</p>
+          </div>
+          <div className="admin-management-list">
+            <div><Users size={19} /><span><strong>User management</strong><small>Review profiles and role assignments</small></span><span className="admin-coming-soon">Next step</span></div>
+            <div><Briefcase size={19} /><span><strong>Job moderation</strong><small>Review and manage job listings</small></span><span className="admin-coming-soon">Next step</span></div>
+            <div><FileText size={19} /><span><strong>Application monitoring</strong><small>Monitor application records and status</small></span><span className="admin-coming-soon">Next step</span></div>
+            <div><MessageCircle size={19} /><span><strong>Contact inbox</strong><small>Review messages submitted through Contact Us</small></span><span className="admin-coming-soon">Next step</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
 
   const renderLogin = () => (
     <section className="subpage">
@@ -828,6 +1004,8 @@ function App() {
         {page === 'login' && renderLogin()}
 
         {page === 'admin' && renderLogin()}
+
+        {page === 'admin-dashboard' && renderAdminDashboard()}
 
         {page === 'forgot' && (
           <section className="subpage">

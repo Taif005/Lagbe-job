@@ -1548,3 +1548,118 @@ form .button {
     align-items: stretch;
   }
 }
+
+
+/* Job Hunt admin dashboard additions */
+.admin-dashboard-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 1.5rem 0;
+}
+.admin-dashboard-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 2rem;
+}
+.admin-stat-card {
+  background: var(--surface, #fff);
+  border: 1px solid #e5e5dc;
+  border-radius: 16px;
+  padding: 1.25rem;
+  min-width: 0;
+}
+.admin-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #edf1e7;
+  color: #536d3d;
+  margin-bottom: 0.85rem;
+}
+.admin-stat-card p {
+  margin: 0 0 0.5rem;
+  color: #66695f;
+  font-size: 0.92rem;
+}
+.admin-stat-card strong {
+  display: block;
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  line-height: 1.15;
+  color: #24291f;
+}
+.admin-stat-card small {
+  display: block;
+  margin-top: 0.45rem;
+  color: #77796f;
+  line-height: 1.4;
+}
+.admin-panel {
+  background: #fff;
+  border: 1px solid #e5e5dc;
+  border-radius: 18px;
+  padding: clamp(1.1rem, 3vw, 1.75rem);
+  margin-bottom: 2rem;
+}
+.admin-panel h2 {
+  margin: 0 0 0.5rem;
+}
+.admin-management-list {
+  display: grid;
+  gap: 0;
+  margin-top: 1.25rem;
+}
+.admin-management-list > div {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 0;
+  border-top: 1px solid #ecece5;
+  color: #536d3d;
+}
+.admin-management-list > div > span:nth-child(2) {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1;
+  color: #25281f;
+}
+.admin-management-list small {
+  color: #77796f;
+  line-height: 1.4;
+}
+.admin-coming-soon {
+  font-size: 0.78rem;
+  color: #596b43;
+  background: #edf1e7;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-management-list > div {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .admin-coming-soon {
+    margin-left: 2.3rem;
+  }
+}
+@media (max-width: 440px) {
+  .admin-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
