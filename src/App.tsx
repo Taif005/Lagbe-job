@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight, Bookmark, Briefcase, Building2, CheckCircle2, ChevronRight,
   FileText, GraduationCap, LockKeyhole, Mail, Menu, MessageCircle, Search,
-  ShieldCheck, Sparkles, Users, X,
+  ShieldCheck, Sparkles, Users, X, Pencil, Trash2, Plus,
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import './styles.css'
@@ -10,6 +10,7 @@ import './styles.css'
 type Page = 'home' | 'login' | 'register' | 'forgot' | 'practice' | 'contact' | 'admin' | 'admin-dashboard' | 'profile' | 'applicant-dashboard' | 'recruiter-dashboard'
 type Role = 'applicant' | 'recruiter' | 'admin'
 type NoticeType = 'success' | 'error' | 'info'
+type JobRecord = { id: string; recruiter_id: string; title: string; company: string; description: string; location: string | null; salary_min: number | null; salary_max: number | null; deadline: string | null; status: string; created_at: string; updated_at: string }
 
 const practiceQuestions = [
   { question: 'Tell me about yourself.', tip: 'Briefly describe your background, relevant skills, achievements, and career goals.' },
@@ -19,9 +20,9 @@ const practiceQuestions = [
 ]
 
 const sampleJobs = [
-  { id: 'job-1', title: 'Frontend Developer', company: 'Technology & Software', location: 'Dhaka, Bangladesh', category: 'Technology', icon: 'code' },
-  { id: 'job-2', title: 'Digital Marketing Executive', company: 'Marketing & Communications', location: 'Dhaka, Bangladesh', category: 'Marketing', icon: 'marketing' },
-  { id: 'job-3', title: 'Junior Business Analyst', company: 'Business & Consulting', location: 'Remote / Bangladesh', category: 'Business', icon: 'business' },
+  { id: 'job-1', title: 'Frontend Developer', company: 'Technology & Software', location: 'Dhaka, Bangladesh', category: 'Technology', icon: 'code', description: 'Build responsive, accessible user interfaces using React, TypeScript, and modern frontend tools.' },
+  { id: 'job-2', title: 'Digital Marketing Executive', company: 'Marketing & Communications', location: 'Dhaka, Bangladesh', category: 'Marketing', icon: 'marketing', description: 'Plan digital campaigns, manage social media channels, and measure marketing performance.' },
+  { id: 'job-3', title: 'Junior Business Analyst', company: 'Business & Consulting', location: 'Remote / Bangladesh', category: 'Business', icon: 'business', description: 'Support business research, document requirements, and help teams make data-informed decisions.' },
 ]
 
 function App() {
@@ -39,6 +40,86 @@ function App() {
   const [adminStatsLoading, setAdminStatsLoading] = useState(false)
   const [adminStatsError, setAdminStatsError] = useState('')
   const [profileData, setProfileData] = useState<Record<string, string>>({})
+  const [recruiterJobs, setRecruiterJobs] = useState<JobRecord[]>([])
+  const [publicJobs, setPublicJobs] = useState<JobRecord[]>([])
+  const [jobEditor, setJobEditor] = useState<JobRecord | null>(null)
+  const [jobFormOpen, setJobFormOpen] = useState(false)
+  const [jobsLoading, setJobsLoading] = useState(false)
+  const [jobSaving, setJobSaving] = useState(false)
+  const [applyingJobId, setApplyingJobId] = useState<string | null>(null)
+const [appliedJobIds, setAppliedJobIds] = useState<string[]>([])
+const [applicationCount, setApplicationCount] = useState(0)
+
+ useEffect(() => {
+  let cancelled = false
+
+  const fetchPublishedJobs = async () => {
+    if (!supabase) return
+
+    const { data, error } = await supabase
+      .from('jobs')
+      .select('*')
+      .in('status', ['published', 'open', 'active'])
+      .order('created_at', { ascending: false })
+
+    if (!cancelled && !error) {
+      setPublicJobs((data ?? []) as JobRecord[])
+    }
+  }
+
+  void fetchPublishedJobs()
+
+  return () => {
+    cancelled = true
+  }
+}, [])
+
+
+
+useEffect(() => {
+  const client = supabase
+
+  if (page !== 'applicant-dashboard' || !client) return
+
+  let cancelled = false
+
+  const loadApplications = async () => {
+    const {
+      data: { user },
+      error: userError,
+    } = await client.auth.getUser()
+
+    if (userError || !user) return
+
+    const { data, error } = await client
+      .from('applications')
+      .select('id, job_id')
+      .eq('employee_id', user.id)
+
+    if (cancelled) return
+
+    if (error) {
+      showNotice(
+        `Could not load your applications: ${error.message}`,
+        'error',
+      )
+      return
+    }
+
+    const applications = data ?? []
+
+    setAppliedJobIds(applications.map((item) => item.job_id))
+    setApplicationCount(applications.length)
+  }
+
+  void loadApplications()
+
+  return () => {
+    cancelled = true
+  }
+}, [page])
+
+  
 
   const showNotice = (message: string, type: NoticeType = 'info') => { setNotice(message); setNoticeType(type) }
   const clearNotice = () => setNotice('')
@@ -62,6 +143,289 @@ function App() {
       setAdminStats({ users: users.count ?? 0, jobs: jobs.count ?? 0, applications: applications.count ?? 0, messages: messages.count ?? 0, applicants: applicants.count ?? 0, recruiters: recruiters.count ?? 0 })
     } catch { setAdminStatsError('Could not load dashboard totals. Please try again.') }
     finally { setAdminStatsLoading(false) }
+  }
+
+  const loadRecruiterJobs = async () => {
+    if (!supabase) { showNotice('Supabase is not configured.', 'error'); return }
+    setJobsLoading(true)
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      if (userError || !user) { showNotice('Please sign in again to manage your jobs.', 'error'); return }
+      const { data, error } = await supabase.from('jobs').select('*').eq('recruiter_id', user.id).order('created_at', { ascending: false })
+      if (error) { showNotice(`Your jobs could not be loaded: ${error.message}`, 'error'); return }
+      setRecruiterJobs((data ?? []) as JobRecord[])
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'Unable to load your job listings.', 'error')
+    } finally { setJobsLoading(false) }
+  }
+
+  const openNewJobForm = () => {
+    setJobEditor(null)
+    setJobFormOpen(true)
+    clearNotice()
+  }
+
+  
+  const handleSaveJob = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    clearNotice()
+
+    // Capture the form before any asynchronous requests.
+    const formElement = e.currentTarget
+    const form = new FormData(formElement)
+
+    if (!supabase) {
+      showNotice('Supabase is not configured.', 'error')
+      return
+    }
+
+    setJobSaving(true)
+
+    try {
+      const title = String(form.get('title') ?? '').trim()
+      const company = String(form.get('company') ?? '').trim()
+      const description = String(form.get('description') ?? '').trim()
+      const location = String(form.get('location') ?? '').trim()
+      const salaryMinText = String(form.get('salary_min') ?? '').trim()
+      const salaryMaxText = String(form.get('salary_max') ?? '').trim()
+      const deadline = String(form.get('deadline') ?? '').trim()
+      const status = String(form.get('status') ?? 'draft')
+
+      if (!title || !company || !description) {
+        showNotice('Job title, company, and description are required.', 'error')
+        return
+      }
+
+      const salaryMin = salaryMinText ? Number(salaryMinText) : null
+      const salaryMax = salaryMaxText ? Number(salaryMaxText) : null
+
+      if (
+        (salaryMin !== null && (!Number.isFinite(salaryMin) || salaryMin < 0)) ||
+        (salaryMax !== null && (!Number.isFinite(salaryMax) || salaryMax < 0))
+      ) {
+        showNotice('Please enter valid non-negative salary amounts.', 'error')
+        return
+      }
+
+      if (
+        salaryMin !== null &&
+        salaryMax !== null &&
+        salaryMax < salaryMin
+      ) {
+        showNotice('Maximum salary cannot be lower than minimum salary.', 'error')
+        return
+      }
+
+      const { data: { user }, error: userError } =
+        await supabase.auth.getUser()
+
+      if (userError || !user) {
+        showNotice('Your session has expired. Please sign in again.', 'error')
+        return
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle()
+
+      if (profileError) {
+        showNotice(`Could not verify recruiter role: ${profileError.message}`, 'error')
+        return
+      }
+
+      if (profile?.role !== 'recruiter') {
+        showNotice('Only authenticated recruiter accounts can post jobs.', 'error')
+        return
+      }
+
+      const payload = {
+        recruiter_id: user.id,
+        title,
+        company,
+        description,
+        location: location || null,
+        salary_min: salaryMin,
+        salary_max: salaryMax,
+        deadline: deadline || null,
+        status: status === 'published' ? 'active' : status === 'closed' ? 'closed' : 'draft',
+        updated_at: new Date().toISOString(),
+      }
+
+      const result = jobEditor
+        ? await supabase
+            .from('jobs')
+            .update(payload)
+            .eq('id', jobEditor.id)
+            .eq('recruiter_id', user.id)
+            .select('*')
+            .single()
+        : await supabase
+            .from('jobs')
+            .insert(payload)
+            .select('*')
+            .single()
+
+      if (result.error) {
+        console.error('Job save failed:', result.error)
+        showNotice(`Job could not be saved: ${result.error.message}`, 'error')
+        return
+      }
+
+      if (!result.data) {
+        showNotice('No saved job was returned by Supabase.', 'error')
+        return
+      }
+
+      setJobFormOpen(false)
+      setJobEditor(null)
+
+      showNotice(
+  status === 'published' || status === 'active'
+    ? 'Job published successfully.'
+    : status === 'closed'
+      ? 'Job closed successfully.'
+      : 'Job saved as a draft.',
+  'success',
+)
+
+      await loadRecruiterJobs()
+    } catch (error) {
+      console.error('Unexpected job save error:', error)
+      showNotice(
+        error instanceof Error
+          ? `Could not save job: ${error.message}`
+          : 'An unexpected error occurred while saving the job.',
+        'error',
+      )
+    } finally {
+      setJobSaving(false)
+    }
+  }
+
+
+const handleApplyJob = async (job: JobRecord) => {
+  if (!supabase) {
+    showNotice('Supabase is not configured.', 'error')
+    return
+  }
+
+  setApplyingJobId(job.id)
+  clearNotice()
+
+  try {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError || !user) {
+      setRole('applicant')
+      go('login')
+      showNotice('Please sign in as an applicant before applying.', 'info')
+      return
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle()
+
+    if (profileError) {
+      showNotice(
+        `Could not verify your account: ${profileError.message}`,
+        'error',
+      )
+      return
+    }
+
+    if (profile?.role !== 'employee') {
+      showNotice(
+        'Only applicant accounts can apply for jobs. Please sign in with an applicant account.',
+        'error',
+      )
+      return
+    }
+
+    if (!['active', 'open', 'published'].includes(job.status)) {
+      showNotice('This job is not currently accepting applications.', 'error')
+      return
+    }
+
+    // Check whether this applicant has already applied.
+    const { data: existing, error: existingError } = await supabase
+      .from('applications')
+      .select('id')
+      .eq('job_id', job.id)
+      .eq('employee_id', user.id)
+      .maybeSingle()
+
+    if (existingError) {
+      showNotice(
+        `Could not check your previous application: ${existingError.message}`,
+        'error',
+      )
+      return
+    }
+
+    if (existing) {
+      setAppliedJobIds((current) =>
+        current.includes(job.id) ? current : [...current, job.id],
+      )
+      showNotice('You have already applied for this job.', 'info')
+      return
+    }
+
+    const { error: insertError } = await supabase
+      .from('applications')
+      .insert({
+        job_id: job.id,
+        employee_id: user.id,
+        status: 'submitted',
+      })
+
+    if (insertError) {
+      console.error('Application submission failed:', insertError)
+      showNotice(
+        `Your application could not be submitted: ${insertError.message}`,
+        'error',
+      )
+      return
+    }
+
+    setAppliedJobIds((current) =>
+      current.includes(job.id) ? current : [...current, job.id],
+    )
+    setApplicationCount((current) => current + 1)
+    showNotice(`Your application for ${job.title} was submitted successfully!`, 'success')
+  } catch (error) {
+    console.error('Unexpected application error:', error)
+    showNotice(
+      error instanceof Error
+        ? `Application failed: ${error.message}`
+        : 'An unexpected error occurred. Please try again.',
+      'error',
+    )
+  } finally {
+    setApplyingJobId(null)
+  }
+}
+
+
+
+  const handleDeleteJob = async (job: JobRecord) => {
+    if (!supabase) { showNotice('Supabase is not configured.', 'error'); return }
+    if (!window.confirm(`Delete “${job.title}”? This cannot be undone.`)) return
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      if (userError || !user) { showNotice('Please sign in again.', 'error'); return }
+      const { error } = await supabase.from('jobs').delete().eq('id', job.id).eq('recruiter_id', user.id)
+      if (error) { showNotice(`Job could not be deleted: ${error.message}`, 'error'); return }
+      setRecruiterJobs((current) => current.filter((item) => item.id !== job.id))
+      showNotice('Job deleted.', 'success')
+    } catch { showNotice('Unable to delete this job. Please try again.', 'error') }
   }
 
   const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
@@ -110,7 +474,7 @@ function App() {
       setRole(savedRole === 'employee' ? 'applicant' : savedRole === 'recruiter' ? 'recruiter' : 'admin')
       setNotice(''); setMobileMenuOpen(false)
       if (savedRole === 'admin') { setPage('admin-dashboard'); await loadAdminDashboard() }
-      else if (savedRole === 'recruiter') setPage('recruiter-dashboard')
+      else if (savedRole === 'recruiter') { setPage('recruiter-dashboard'); await loadRecruiterJobs() }
       else setPage('applicant-dashboard')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
@@ -164,7 +528,7 @@ function App() {
       setProfileData(Object.fromEntries(Object.entries(profile as Record<string, unknown>).map(([key, value]) => [key, value == null ? '' : String(value)])))
       setNotice(''); setMobileMenuOpen(false)
       if (profile.role === 'admin') { setPage('admin-dashboard'); await loadAdminDashboard() }
-      else if (profile.role === 'recruiter') setPage('recruiter-dashboard')
+      else if (profile.role === 'recruiter') { setPage('recruiter-dashboard'); await loadRecruiterJobs() }
       else setPage('applicant-dashboard')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) { console.error('Login error:', error); showNotice(error instanceof Error ? error.message : 'Something went wrong while signing in. Please try again.', 'error') }
@@ -214,9 +578,170 @@ function App() {
 
   const renderAdminDashboard = () => <section className="subpage"><div className="section-wrap"><div className="section-heading"><p className="eyebrow"><ShieldCheck size={15} /> ADMINISTRATION</p><h1>Admin dashboard</h1><p>Monitor the Job Hunt platform from one place.</p></div><div className="admin-dashboard-toolbar"><p className="muted-copy">Overview of records currently available in your Supabase database.</p><div className="admin-dashboard-actions"><button type="button" className="button button-outline" onClick={() => void loadAdminDashboard()} disabled={adminStatsLoading}>{adminStatsLoading ? 'Refreshing...' : 'Refresh totals'}</button><button type="button" className="button button-dark" onClick={() => void signOut()}>Sign out</button></div></div>{adminStatsError && <p className="inline-notice" role="status" data-type="error">{adminStatsError}</p>}<div className="admin-stats-grid">{[{ label: 'Total profiles', value: adminStats.users, icon: <Users size={22} />, detail: 'Records in profiles' }, { label: 'Applicants', value: adminStats.applicants, icon: <Users size={22} />, detail: 'Role employee' }, { label: 'Recruiters', value: adminStats.recruiters, icon: <Building2 size={22} />, detail: 'Role recruiter' }, { label: 'Job listings', value: adminStats.jobs, icon: <Briefcase size={22} />, detail: 'Records in jobs' }, { label: 'Applications', value: adminStats.applications, icon: <FileText size={22} />, detail: 'Records in applications' }, { label: 'Contact messages', value: adminStats.messages, icon: <MessageCircle size={22} />, detail: 'Records in contact_messages' }].map((item) => <article className="admin-stat-card" key={item.label}><span className="admin-stat-icon">{item.icon}</span><p>{item.label}</p><strong>{adminStatsLoading ? '…' : item.value}</strong><small>{item.detail}</small></article>)}</div><div className="admin-panel"><h2>Next management tools</h2><p className="muted-copy">User management, job moderation, application monitoring, and a contact inbox need their own secure actions and views.</p></div></div></section>
 
-  const renderApplicantDashboard = () => <section className="subpage"><div className="section-wrap"><div className="section-heading"><p className="eyebrow">APPLICANT WORKSPACE</p><h1>Welcome, {profileData.full_name || 'Job Seeker'}!</h1><p>Explore opportunities, maintain your profile, and prepare for your next interview.</p></div>{renderNotice()}<div className="admin-stats-grid"><article className="admin-stat-card"><span className="admin-stat-icon"><Bookmark size={22} /></span><p>Saved jobs</p><strong>{savedJobs.length}</strong><small>Saved during this session</small></article><article className="admin-stat-card"><span className="admin-stat-icon"><FileText size={22} /></span><p>Applications</p><strong>—</strong><small>Application tracking is not connected yet</small></article><article className="admin-stat-card"><span className="admin-stat-icon"><CheckCircle2 size={22} /></span><p>Profile</p><strong>{profileData.full_name ? 'Started' : 'Incomplete'}</strong><small>Keep your career information updated</small></article></div><div className="admin-panel"><h2>Quick actions</h2><div className="profile-actions"><button type="button" className="button button-dark" onClick={() => go('home')}>Browse jobs <ArrowRight size={17} /></button><button type="button" className="button button-outline" onClick={() => go('profile')}>Edit profile</button><button type="button" className="button button-outline" onClick={() => go('practice')}>Interview practice</button><button type="button" className="button button-outline" onClick={() => void signOut()}>Sign out</button></div></div><div className="admin-panel"><h2>Recommended opportunities</h2><p className="muted-copy">These are sample listings, not live database jobs.</p><div className="job-grid">{sampleJobs.map((job) => <article className="job-card" key={job.id}><div className="job-card-top"><div className="company-symbol"><Briefcase size={22} /></div><button type="button" className="icon-button" aria-label={savedJobs.includes(job.id) ? 'Unsave job' : 'Save job'} onClick={() => toggleSavedJob(job.id)}><Bookmark size={19} fill={savedJobs.includes(job.id) ? 'currentColor' : 'none'} /></button></div><span className="job-tag">{job.category}</span><h3>{job.title}</h3><p className="company-name">{job.company}</p><div className="job-meta"><span>{job.location}</span></div><span className="demo-label">Sample listing</span></article>)}</div></div></div></section>
 
-  const renderRecruiterDashboard = () => <section className="subpage"><div className="section-wrap"><div className="section-heading"><p className="eyebrow">RECRUITER WORKSPACE</p><h1>Welcome, {profileData.full_name || 'Recruiter'}!</h1><p>Manage your company information and prepare to connect with qualified candidates.</p></div>{renderNotice()}<div className="admin-stats-grid"><article className="admin-stat-card"><span className="admin-stat-icon"><Building2 size={22} /></span><p>Company profile</p><strong>{profileData.company_name ? 'Added' : 'Incomplete'}</strong><small>{profileData.company_name || 'Complete your company information'}</small></article><article className="admin-stat-card"><span className="admin-stat-icon"><Briefcase size={22} /></span><p>Job postings</p><strong>—</strong><small>Job management is not connected yet</small></article><article className="admin-stat-card"><span className="admin-stat-icon"><Users size={22} /></span><p>Applicants</p><strong>—</strong><small>Candidate management is not connected yet</small></article></div><div className="admin-panel"><h2>Quick actions</h2><div className="profile-actions"><button type="button" className="button button-dark" onClick={() => go('profile')}>Manage company profile</button><button type="button" className="button button-outline" onClick={() => go('contact')}>Contact support</button><button type="button" className="button button-outline" onClick={() => void signOut()}>Sign out</button></div></div><div className="admin-panel"><h2>Recruitment management</h2><p className="muted-copy">Job creation and applicant management need to be connected to your Supabase jobs and applications tables.</p></div></div></section>
+const renderApplicantDashboard = () => (
+  <section className="subpage">
+    <div className="section-wrap">
+      <div className="section-heading">
+        <p className="eyebrow">APPLICANT WORKSPACE</p>
+        <h1>Welcome, {profileData.full_name || 'Job Seeker'}!</h1>
+        <p>
+          Explore opportunities, maintain your profile, and prepare for your next interview.
+        </p>
+      </div>
+
+      {renderNotice()}
+
+      <div className="admin-stats-grid">
+        <article className="admin-stat-card">
+          <span className="admin-stat-icon">
+            <Bookmark size={22} />
+          </span>
+          <p>Saved jobs</p>
+          <strong>{savedJobs.length}</strong>
+          <small>Saved during this session</small>
+        </article>
+
+        <article className="admin-stat-card">
+          <span className="admin-stat-icon">
+            <FileText size={22} />
+          </span>
+          <p>Applications</p>
+          <strong>{applicationCount}</strong>
+          <small>Jobs you have applied for</small>
+        </article>
+
+        <article className="admin-stat-card">
+          <span className="admin-stat-icon">
+            <CheckCircle2 size={22} />
+          </span>
+          <p>Profile</p>
+          <strong>{profileData.full_name ? 'Started' : 'Incomplete'}</strong>
+          <small>Keep your career information updated</small>
+        </article>
+      </div>
+
+      <div className="admin-panel">
+        <h2>Quick actions</h2>
+        <div className="profile-actions">
+          <button
+            type="button"
+            className="button button-dark"
+            onClick={() => go('home')}
+          >
+            Browse jobs <ArrowRight size={17} />
+          </button>
+
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => go('profile')}
+          >
+            Edit profile
+          </button>
+
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => go('practice')}
+          >
+            Interview practice
+          </button>
+
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => void signOut()}
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+
+      <div className="admin-panel">
+        <h2>Recommended opportunities</h2>
+        <p className="muted-copy">
+          Browse live jobs published by recruiters.
+        </p>
+
+        <div className="job-grid">
+          {publicJobs.length === 0 ? (
+            <p className="muted-copy">
+              No live jobs are available right now. Please check back later.
+            </p>
+          ) : (
+            publicJobs.map((job) => {
+              const alreadyApplied = appliedJobIds.includes(job.id)
+
+              return (
+                <article className="job-card" key={job.id}>
+                  <div className="job-card-top">
+                    <div className="company-symbol">
+                      <Briefcase size={22} />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={
+                        savedJobs.includes(job.id)
+                          ? 'Unsave job'
+                          : 'Save job'
+                      }
+                      onClick={() => toggleSavedJob(job.id)}
+                    >
+                      <Bookmark
+                        size={19}
+                        fill={
+                          savedJobs.includes(job.id)
+                            ? 'currentColor'
+                            : 'none'
+                        }
+                      />
+                    </button>
+                  </div>
+
+                  <span className="job-tag">Live job</span>
+                  <h3>{job.title}</h3>
+                  <p className="company-name">{job.company}</p>
+
+                  <div className="job-meta">
+                    <span>{job.location || 'Location not specified'}</span>
+                  </div>
+
+                  <div className="job-card-bottom">
+                    <span className="demo-label">Published job</span>
+
+                    <button
+                      type="button"
+                      className="button button-dark button-small"
+                      disabled={
+                        alreadyApplied || applyingJobId === job.id
+                      }
+                      onClick={() => void handleApplyJob(job)}
+                    >
+                      {applyingJobId === job.id
+                        ? 'Applying...'
+                        : alreadyApplied
+                          ? 'Applied'
+                          : 'Apply now'}
+                    </button>
+                  </div>
+                </article>
+              )
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+)
+
+  const renderRecruiterDashboard = () => <section className="subpage"><div className="section-wrap"><div className="section-heading"><p className="eyebrow"><Building2 size={15} /> RECRUITER WORKSPACE</p><h1>Welcome, {profileData.full_name || 'Recruiter'}!</h1><p>Create, publish, and manage your job listings from one place.</p></div>{renderNotice()}<div className="admin-stats-grid"><article className="admin-stat-card"><span className="admin-stat-icon"><Building2 size={22} /></span><p>Company profile</p><strong>{profileData.company_name ? 'Added' : 'Incomplete'}</strong><small>{profileData.company_name || 'Complete your company information'}</small></article><article className="admin-stat-card"><span className="admin-stat-icon"><Briefcase size={22} /></span><p>Job postings</p><strong>{recruiterJobs.length}</strong><small>{recruiterJobs.filter((job) => job.status === 'published' || job.status === 'open' || job.status === 'active').length} published or active</small></article><article className="admin-stat-card"><span className="admin-stat-icon"><FileText size={22} /></span><p>Drafts</p><strong>{recruiterJobs.filter((job) => job.status === 'draft').length}</strong><small>Unpublished listings</small></article></div><div className="admin-panel"><div className="admin-dashboard-toolbar"><div><h2>My job listings</h2><p className="muted-copy">Create a listing, save it as a draft, or publish it for applicants.</p></div><div className="admin-dashboard-actions"><button type="button" className="button button-outline" onClick={() => void loadRecruiterJobs()} disabled={jobsLoading}>{jobsLoading ? 'Refreshing...' : 'Refresh'}</button><button type="button" className="button button-dark" onClick={openNewJobForm}><Plus size={17} /> Post a job</button></div></div>
+      {jobFormOpen && <form className="contact-card" onSubmit={handleSaveJob}><h2>{jobEditor ? 'Edit job listing' : 'Create a job listing'}</h2><div className="profile-grid"><label>Job title *<input name="title" required defaultValue={jobEditor?.title ?? ''} placeholder="e.g. Frontend Developer" /></label><label>Company *<input name="company" required defaultValue={jobEditor?.company ?? profileData.company_name ?? ''} placeholder="Company name" /></label><label>Location<input name="location" defaultValue={jobEditor?.location ?? profileData.company_location ?? ''} placeholder="Dhaka / Remote" /></label><label>Application deadline<input name="deadline" type="date" defaultValue={jobEditor?.deadline ?? ''} /></label><label>Minimum salary<input name="salary_min" type="number" min="0" step="any" defaultValue={jobEditor?.salary_min ?? ''} placeholder="e.g. 30000" /></label><label>Maximum salary<input name="salary_max" type="number" min="0" step="any" defaultValue={jobEditor?.salary_max ?? ''} placeholder="e.g. 60000" /></label><label>Status<select name="status" defaultValue={jobEditor?.status === 'published' || jobEditor?.status === 'open' || jobEditor?.status === 'active' ? 'published' : 'draft'}><option value="draft">Save as draft</option><option value="published">Publish job</option></select></label><label className="profile-full">Job description *<textarea name="description" rows={7} required defaultValue={jobEditor?.description ?? ''} placeholder="Describe the role, responsibilities, qualifications, and how to apply." /></label></div><div className="profile-actions"><button type="submit" className="button button-dark" disabled={jobSaving}>{jobSaving ? 'Saving...' : jobEditor ? 'Save changes' : 'Save job'}</button><button type="button" className="button button-outline" onClick={() => { setJobFormOpen(false); setJobEditor(null) }}>Cancel</button></div><p className="muted-copy">Required fields are marked with *. Published jobs become visible to visitors only if your Supabase read policy allows public access to published listings.</p></form>}
+      {jobsLoading && <p className="muted-copy">Loading your job listings...</p>}
+      {!jobsLoading && recruiterJobs.length === 0 && <div className="empty-state"><Briefcase size={28} /><h3>No job listings yet</h3><p className="muted-copy">Create your first job listing to get started.</p><button type="button" className="button button-dark" onClick={openNewJobForm}><Plus size={17} /> Post your first job</button></div>}
+      <div className="job-grid">{recruiterJobs.map((job) => <article className="job-card" key={job.id}><div className="job-card-top"><div className="company-symbol"><Briefcase size={22} /></div><span className="job-tag">{job.status}</span></div><h3>{job.title}</h3><p className="company-name">{job.company}</p><div className="job-meta"><span>{job.location || 'Location not specified'}</span></div>{(job.salary_min !== null || job.salary_max !== null) && <p className="muted-copy">Salary: {job.salary_min ?? '—'} – {job.salary_max ?? '—'}</p>}{job.deadline && <p className="muted-copy">Deadline: {job.deadline}</p>}<p>{job.description.length > 160 ? `${job.description.slice(0, 160)}…` : job.description}</p><div className="profile-actions"><button type="button" className="button button-outline" onClick={() => { setJobEditor(job); setJobFormOpen(true); clearNotice() }}><Pencil size={16} /> Edit</button><button type="button" className="button button-outline" onClick={() => void handleDeleteJob(job)}><Trash2 size={16} /> Delete</button></div></article>)}</div></div><div className="admin-panel"><h2>Quick actions</h2><div className="profile-actions"><button type="button" className="button button-outline" onClick={() => go('profile')}>Manage company profile</button><button type="button" className="button button-outline" onClick={() => go('contact')}>Contact support</button><button type="button" className="button button-outline" onClick={() => void signOut()}>Sign out</button></div></div></div></section>
 
   return <div className="app-shell">
     {!isSupabaseConfigured && <div className="setup-banner"><span className="setup-dot" /> Demo mode: Connect your Supabase settings to enable account features.</div>}
@@ -225,7 +750,149 @@ function App() {
       {page === 'home' && <>
         <section className="hero"><div className="section-wrap hero-inner"><div className="hero-copy"><p className="eyebrow"><Sparkles size={15} /> YOUR NEXT CHAPTER STARTS HERE</p><h1>Find a job that<br /><span className="hero-highlight">moves you forward.</span></h1><p className="hero-description">Discover opportunities, showcase your skills, and take the next step in your career with Job Hunt.</p><form className="job-search" onSubmit={(e) => { e.preventDefault(); const keyword = search.trim(); if (!keyword) { showNotice('Enter a job title or keyword to search.'); return }; const matches = sampleJobs.filter((job) => `${job.title} ${job.company} ${job.location} ${job.category}`.toLowerCase().includes(keyword.toLowerCase())); showNotice(matches.length ? `Found ${matches.length} matching sample ${matches.length === 1 ? 'role' : 'roles'} below. These are demonstration listings, not live database jobs.` : 'No matching sample jobs found. Live job search will be connected to your Supabase jobs table next.', 'info'); document.getElementById('jobs')?.scrollIntoView({ behavior: 'smooth' }) }}><Search size={20} /><input type="search" aria-label="Job title or keyword" placeholder="Job title, skill, or keyword" value={search} onChange={(e) => setSearch(e.target.value)} /><button type="submit" className="button button-dark">Find jobs <ArrowRight size={16} /></button></form>{renderNotice()}<div className="hero-proof"><span><CheckCircle2 size={16} /> Career opportunities</span><span><CheckCircle2 size={16} /> Interview preparation</span></div></div><div className="hero-art" aria-label="Career illustration"><div className="art-sun" /><div className="art-window"><div className="window-grid"><span /><span /><span /><span /></div></div><div className="art-plant"><span /><span /><span /><span /></div><div className="art-person"><div className="person-hair" /><div className="person-head" /><div className="person-neck" /><div className="person-body" /><div className="person-arm" /><div className="person-laptop"><Briefcase size={30} /></div></div><div className="floating-card card-match"><span className="match-icon"><CheckCircle2 size={19} /></span><span><strong>New possibilities</strong><small>Your next step starts here</small></span></div><div className="floating-card card-role"><span className="role-icon"><Briefcase size={18} /></span><span><strong>Career growth</strong><small>One step at a time</small></span></div></div></div></section>
         <section className="trust-strip"><div className="section-wrap trust-inner"><span>Built for your next career move</span><div className="trust-item"><Search size={18} /> Discover</div><div className="trust-item"><FileText size={18} /> Prepare</div><div className="trust-item"><GraduationCap size={18} /> Grow</div></div></section>
-        <section className="jobs-section" id="jobs"><div className="section-wrap"><div className="section-heading"><p className="eyebrow">YOUR CAREER STARTS HERE</p><h2>Explore career possibilities</h2><p>Discover example roles and start planning your next move. Live listings will come from your jobs database.</p></div><div className="job-grid">{sampleJobs.filter((job) => !search.trim() || `${job.title} ${job.company} ${job.location} ${job.category}`.toLowerCase().includes(search.trim().toLowerCase())).map((job) => <article className="job-card" key={job.id}><div className="job-card-top"><div className="company-symbol">{job.icon === 'code' ? <Briefcase size={22} /> : job.icon === 'marketing' ? <Sparkles size={22} /> : <Building2 size={22} />}</div><button type="button" className="icon-button" aria-label={savedJobs.includes(job.id) ? `Remove ${job.title} from saved jobs` : `Save ${job.title}`} onClick={() => toggleSavedJob(job.id)}><Bookmark size={19} fill={savedJobs.includes(job.id) ? 'currentColor' : 'none'} /></button></div><span className="job-tag">{job.category}</span><h3>{job.title}</h3><p className="company-name">{job.company}</p><div className="job-meta"><span>{job.location}</span></div><div className="job-card-bottom"><span className="demo-label">Sample listing</span><button type="button" className="round-arrow" aria-label={`Learn about ${job.title}`} onClick={() => showNotice('These are demonstration jobs. Live job details and applications will be connected to Supabase in the next development stage.')}><ArrowRight size={18} /></button></div></article>)}</div><div className="section-footer"><p><Bookmark size={16} /> Saved in this session: {savedJobs.length}</p><button type="button" className="button button-outline" onClick={() => showNotice('The live jobs directory is not connected yet. These cards are examples only.')}>Explore all jobs <ArrowRight size={16} /></button></div>{renderNotice()}</div></section>
+
+<section className="jobs-section" id="jobs">
+  <div className="section-wrap">
+    <div className="section-heading">
+      <p className="eyebrow">YOUR CAREER STARTS HERE</p>
+      <h2>Explore career possibilities</h2>
+      <p>
+        Discover opportunities and start planning your next move.
+        Live listings come from our jobs database.
+      </p>
+    </div>
+
+    <div className="job-grid">
+      {(publicJobs.length
+        ? publicJobs.map((job) => ({
+            ...job,
+            location: job.location || 'Location not specified',
+            category: 'Live job',
+            icon: 'job',
+          }))
+        : sampleJobs
+      )
+        .filter(
+          (job) =>
+            !search.trim() ||
+            `${job.title} ${job.company} ${job.location} ${job.category}`
+              .toLowerCase()
+              .includes(search.trim().toLowerCase()),
+        )
+        .map((job) => {
+          const liveJob = publicJobs.find(
+            (item) => item.id === job.id,
+          )
+          const alreadyApplied = appliedJobIds.includes(job.id)
+
+          return (
+            <article className="job-card" key={job.id}>
+              <div className="job-card-top">
+                <div className="company-symbol">
+                  {job.icon === 'code' ? (
+                    <Briefcase size={22} />
+                  ) : job.icon === 'marketing' ? (
+                    <Sparkles size={22} />
+                  ) : (
+                    <Building2 size={22} />
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={
+                    savedJobs.includes(job.id)
+                      ? `Remove ${job.title} from saved jobs`
+                      : `Save ${job.title}`
+                  }
+                  onClick={() => toggleSavedJob(job.id)}
+                >
+                  <Bookmark
+                    size={19}
+                    fill={
+                      savedJobs.includes(job.id)
+                        ? 'currentColor'
+                        : 'none'
+                    }
+                  />
+                </button>
+              </div>
+
+              <span className="job-tag">{job.category}</span>
+              <h3>{job.title}</h3>
+              <p className="company-name">{job.company}</p>
+
+              <div className="job-meta">
+                <span>{job.location}</span>
+              </div>
+
+              <div className="job-card-bottom">
+                <span className="demo-label">
+                  {liveJob ? 'Published job' : 'Sample listing'}
+                </span>
+
+                {liveJob && (
+                  <button
+                    type="button"
+                    className="button button-dark button-small"
+                    disabled={
+                      alreadyApplied ||
+                      applyingJobId === job.id
+                    }
+                    onClick={() => void handleApplyJob(liveJob)}
+                  >
+                    {applyingJobId === job.id
+                      ? 'Applying...'
+                      : alreadyApplied
+                        ? 'Applied'
+                        : 'Apply now'}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="round-arrow"
+                  aria-label={`Learn about ${job.title}`}
+                  onClick={() =>
+                    showNotice(
+                      liveJob
+                        ? `Job: ${liveJob.title}. ${liveJob.description}`
+                        : 'This is a sample listing. You can apply to live jobs published by recruiters.',
+                    )
+                  }
+                >
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+            </article>
+          )
+        })}
+    </div>
+
+    <div className="section-footer">
+      <p>
+        <Bookmark size={16} /> Saved in this session: {savedJobs.length}
+      </p>
+
+      <button
+        type="button"
+        className="button button-outline"
+        onClick={() =>
+          showNotice(
+            publicJobs.length
+              ? 'Browse the published job listings above and use Apply now to submit your application.'
+              : 'There are no live jobs available yet. Please check back later.',
+          )
+        }
+      >
+        Explore all jobs <ArrowRight size={16} />
+      </button>
+    </div>
+
+    {renderNotice()}
+  </div>
+</section>
         <section className="practice-promo"><div className="section-wrap practice-promo-inner"><div><span className="practice-icon"><MessageCircle size={25} /></span><p className="eyebrow">INTERVIEW PRACTICE LAB</p><h2>Prepare today. Shine tomorrow.</h2><p>Practise common interview questions, organize your thoughts, and build confidence before your next interview.</p><button type="button" className="button button-dark" onClick={() => go('practice')}>Start practising <ArrowRight size={17} /></button></div><div className="practice-decoration" aria-hidden="true"><div className="practice-orbit" /><div className="practice-bubble"><MessageCircle size={34} /><span>You've got this!</span></div><div className="practice-bubble bubble-secondary"><CheckCircle2 size={24} /><span>Keep growing</span></div></div></div></section>
         <section className="bottom-cta"><div className="section-wrap bottom-cta-inner"><div><p className="eyebrow">READY FOR WHAT'S NEXT?</p><h2>Your next opportunity starts with one step.</h2><p>Sign in and get ready for your next career move.</p></div><button type="button" className="button button-light" onClick={() => openLogin('applicant')}>Get started <ArrowRight size={17} /></button></div></section>
       </>}
