@@ -626,6 +626,7 @@ const handleDeleteResume = async (resumeToDelete: ResumeRecord) => {
     const { error: deleteRowError } = await client.from('resumes').delete().eq('id', resumeToDelete.id).eq('employee_id', user.id)
     if (deleteRowError) throw deleteRowError
     setApplicantResumes((current) => current.filter((resume) => resume.id !== resumeToDelete.id))
+    if (applicantResumes.length <= 1) setResumeUpdateOpen(false)
     showNotice('Resume deleted.', 'success')
   } catch (error) {
     showNotice(`Could not delete resume: ${error instanceof Error ? error.message : 'Unexpected error.'}`, 'error')
@@ -1069,10 +1070,10 @@ const renderApplicantDashboard = () => (
 
       {/* Resume management */}
       <div className="admin-panel">
-        <h2><FileText size={20} /> Update Resume</h2>
-        <p className="muted-copy">Choose what to do with your existing resume before uploading a new PDF (maximum 10 MB).</p>
+        <h2><FileText size={20} /> My Resume</h2>
+        <p className="muted-copy">Upload a PDF (maximum 10 MB). Your latest resume will be attached automatically to new job applications.</p>
 
-        {applicantResumes.length > 0 ? (
+        {applicantResumes.length > 0 && (
           <div className="resume-list">
             {applicantResumes.map((resume, index) => (
               <div className="applicant-card" key={resume.id}>
@@ -1095,37 +1096,40 @@ const renderApplicantDashboard = () => (
               </div>
             ))}
           </div>
-        ) : (
-          <p className="muted-copy">You have not uploaded a resume yet. Upload one to attach it to future applications.</p>
         )}
 
         <button
           type="button"
           className="button button-dark"
           aria-expanded={resumeUpdateOpen}
-          onClick={() => setResumeUpdateOpen((open) => !open)}
+          onClick={() => {
+            setResumeMode('keep')
+            setResumeUpdateOpen((open) => !open)
+          }}
           style={{ marginTop: 12 }}
         >
-          {resumeUpdateOpen ? 'Cancel update' : 'Update resume'}
+          {resumeUpdateOpen ? 'Cancel' : applicantResumes.length > 0 ? 'Update resume' : 'Upload resume'}
         </button>
 
         {resumeUpdateOpen && (
           <form className="contact-card" onSubmit={handleResumeUpload} style={{ marginTop: 16 }}>
-            <fieldset className="resume-choice-group" style={{ border: 0, padding: 0, margin: '0 0 18px' }}>
-              <legend style={{ fontWeight: 700, marginBottom: 12 }}>What would you like to do?</legend>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
-                <input type="radio" name="resumeMode" value="keep" checked={resumeMode === 'keep'} onChange={() => setResumeMode('keep')} />
-                <span><strong>Keep the existing resume and add another</strong><br /><span className="muted-copy">Both resumes will be kept. The newly uploaded resume becomes the default for future applications.</span></span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                <input type="radio" name="resumeMode" value="replace" checked={resumeMode === 'replace'} onChange={() => setResumeMode('replace')} />
-                <span><strong>Replace the existing resume</strong><br /><span className="muted-copy">The new resume becomes your current resume. Older resumes already attached to submitted applications are retained so recruiters can still access them.</span></span>
-              </label>
-            </fieldset>
-            <label htmlFor="resume-file">Choose new resume (PDF)</label>
+            {applicantResumes.length > 0 && (
+              <fieldset className="resume-choice-group" style={{ border: 0, padding: 0, margin: '0 0 18px' }}>
+                <legend style={{ fontWeight: 700, marginBottom: 12 }}>What would you like to do?</legend>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+                  <input type="radio" name="resumeMode" value="keep" checked={resumeMode === 'keep'} onChange={() => setResumeMode('keep')} />
+                  <span><strong>Keep the existing resume and add another</strong><br /><span className="muted-copy">Both resumes will be kept. The newly uploaded resume becomes the default for future applications.</span></span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <input type="radio" name="resumeMode" value="replace" checked={resumeMode === 'replace'} onChange={() => setResumeMode('replace')} />
+                  <span><strong>Replace the existing resume</strong><br /><span className="muted-copy">The new resume becomes your current resume. Older resumes already attached to submitted applications are retained so recruiters can still access them.</span></span>
+                </label>
+              </fieldset>
+            )}
+            <label htmlFor="resume-file">Choose resume (PDF)</label>
             <input id="resume-file" name="resumeFile" type="file" accept="application/pdf,.pdf" required />
             <button type="submit" className="button button-dark" disabled={resumeUploading}>
-              {resumeUploading ? 'Uploading...' : resumeMode === 'keep' ? 'Upload and keep both' : 'Upload and replace'}
+              {resumeUploading ? 'Uploading...' : applicantResumes.length === 0 ? 'Upload resume' : resumeMode === 'keep' ? 'Upload and keep both' : 'Upload and replace'}
             </button>
           </form>
         )}
