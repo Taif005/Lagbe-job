@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { KeyRound, Save } from 'lucide-react'
 import { useAdmin } from '../hooks'
 import { db, errorMessage, formatDate, safeUrl } from '../lib'
-import { Avatar, DetailGrid, PageHeader, Panel, RoleBadge } from '../ui'
+import { Avatar, DetailGrid, PageHeader, Panel, RoleBadge } from '../../dashboard/ui'
 
 export function ProfilePage() {
   const admin = useAdmin()

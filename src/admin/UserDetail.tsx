@@ -3,7 +3,7 @@ import { Briefcase, ClipboardList, ExternalLink, FileText, Pencil, ShieldOff, Sh
 import { useAdmin, useAsync } from './hooks'
 import { db, embedCount, errorMessage, fetchAuthInfo, formatDate, formatDateTime, invokeAdminUsers, one, openResumeFile, roleLabel, safeUrl } from './lib'
 import type { AuthInfo, CountEmbed, Job, Profile, Resume } from './types'
-import { AppStatusBadge, Avatar, Badge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText, RoleBadge } from './ui'
+import { AppStatusBadge, Avatar, Badge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText, RoleBadge } from '../dashboard/ui'
 
 type Detail = {
   profile: Profile

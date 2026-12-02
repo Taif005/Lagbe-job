@@ -3,7 +3,7 @@ import { Archive, ClipboardList, Pencil, Rocket, RotateCcw, Trash2 } from 'lucid
 import { useAdmin, useAsync } from './hooks'
 import { db, errorMessage, formatDate, formatDateTime, formatSalary, one } from './lib'
 import type { Job, JobStatus } from './types'
-import { AppStatusBadge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText } from './ui'
+import { AppStatusBadge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText } from '../dashboard/ui'
 
 type Detail = {
   job: Job

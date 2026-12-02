@@ -3,7 +3,7 @@ import { Building2, ExternalLink } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, embedCount, formatDate, ilikeOr, safeUrl } from '../lib'
 import type { CountEmbed, Profile } from '../types'
-import { Avatar, Badge, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../ui'
+import { Avatar, Badge, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Row = Pick<Profile, 'id' | 'full_name' | 'company_name' | 'company_location' | 'company_website' | 'company_logo_url' | 'designation' | 'created_at' | 'is_suspended'> & {
   jobs: { id: string; status: string; applications: CountEmbed }[] | null

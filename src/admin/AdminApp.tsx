@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   BarChart3, Bell, Briefcase, Building2, ChevronsLeft, ChevronsRight, FileText, Home,
   LayoutDashboard, Loader2, LogOut, Mail, Menu, Settings, ShieldAlert,
-  UserCircle, Users, UserSearch, ClipboardList, X, CheckCircle2, AlertTriangle, Info,
+  UserCircle, Users, UserSearch, ClipboardList, X,
 } from 'lucide-react'
-import { AdminContext, type AdminContextValue, type ConfirmOptions, type ConfirmResult, type ToastType } from './hooks'
+import { AdminContext, type AdminContextValue } from './hooks'
 import { db, errorMessage, loadPrefs, savePrefs, type AdminPrefs } from './lib'
 import type { AdminSection, Profile, SectionParams } from './types'
-import { Avatar, Modal } from './ui'
+import { Avatar } from '../dashboard/ui'
 import { UserDetail } from './UserDetail'
 import { JobDetail } from './JobDetail'
 import { OverviewPage } from './pages/OverviewPage'
@@ -21,7 +21,8 @@ import { ReportsPage } from './pages/ReportsPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProfilePage } from './pages/ProfilePage'
-import './admin.css'
+import '../dashboard/dashboard.css'
+import { useFeedback } from '../dashboard/Feedback'
 
 type Props = {
   /** Called when there is no signed-in session: show the existing admin login. */
@@ -60,9 +61,6 @@ function sectionFromHash(): AdminSection {
   return SECTIONS.has(s) ? s : 'overview'
 }
 
-type Toast = { id: number; message: string; type: ToastType }
-type PendingConfirm = ConfirmOptions & { resolve: (r: ConfirmResult) => void }
-
 export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props) {
   const [guard, setGuard] = useState<Guard>({ status: 'loading' })
   const [section, setSection] = useState<AdminSection>(sectionFromHash)
@@ -71,13 +69,10 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
   const [mobileNav, setMobileNav] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const [toasts, setToasts] = useState<Toast[]>([])
-  const [pending, setPending] = useState<PendingConfirm | null>(null)
-  const [confirmInput, setConfirmInput] = useState('')
   const [userId, setUserId] = useState<string | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
   const [newMessages, setNewMessages] = useState<number | null>(null)
-  const toastId = useRef(0)
+  const { toast, confirm, element: feedback } = useFeedback()
   const callbacks = useRef({ onLoginRequired, onExit })
   callbacks.current = { onLoginRequired, onExit }
 
@@ -144,23 +139,6 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
     if (window.location.hash !== `#/admin/${next}`) window.history.pushState(null, '', `#/admin/${next}`)
     document.querySelector('.adm-main')?.scrollTo({ top: 0 })
   }, [])
-
-  /* ------------------------------------------------------ toast / confirm */
-  const toast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = ++toastId.current
-    setToasts((t) => [...t.slice(-3), { id, message, type }])
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), type === 'error' ? 8000 : 4500)
-  }, [])
-
-  const confirm = useCallback((options: ConfirmOptions) => new Promise<ConfirmResult>((resolve) => {
-    setConfirmInput('')
-    setPending({ ...options, resolve })
-  }), [])
-
-  const closeConfirm = (confirmed: boolean) => {
-    pending?.resolve({ confirmed, input: confirmInput.trim() })
-    setPending(null)
-  }
 
   const setPrefs = useCallback((next: AdminPrefs) => { setPrefsState(next); savePrefs(next) }, [])
   const notifyChanged = useCallback(() => setRefreshKey((k) => k + 1), [])
@@ -324,49 +302,7 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
         {userId && <UserDetail id={userId} onClose={() => setUserId(null)} />}
         {jobId && <JobDetail id={jobId} onClose={() => setJobId(null)} />}
 
-        <Modal
-          open={!!pending}
-          title={pending?.title ?? ''}
-          onClose={() => closeConfirm(false)}
-          footer={pending && (
-            <>
-              <button type="button" className="adm-btn" onClick={() => closeConfirm(false)}>Cancel</button>
-              <button
-                type="button"
-                className={`adm-btn ${pending.danger ? 'adm-btn-danger' : 'adm-btn-primary'}`}
-                disabled={!!pending.requireText && confirmInput.trim() !== pending.requireText}
-                onClick={() => closeConfirm(true)}
-              >
-                {pending.confirmLabel ?? 'Confirm'}
-              </button>
-            </>
-          )}
-        >
-          {pending && (
-            <div className="adm-confirm">
-              {pending.danger && <span className="adm-confirm-icon"><AlertTriangle size={20} /></span>}
-              <div>
-                <p>{pending.message}</p>
-                {(pending.requireText || pending.inputLabel) && (
-                  <label className="adm-field">
-                    <span>{pending.requireText ? <>Type <code>{pending.requireText}</code> to confirm</> : pending.inputLabel}</span>
-                    <input value={confirmInput} onChange={(e) => setConfirmInput(e.target.value)} maxLength={500} autoComplete="off" />
-                  </label>
-                )}
-              </div>
-            </div>
-          )}
-        </Modal>
-
-        <div className="adm-toasts" aria-live="polite" aria-atomic="false">
-          {toasts.map((t) => (
-            <div key={t.id} className={`adm-toast adm-toast-${t.type}`} role={t.type === 'error' ? 'alert' : 'status'}>
-              {t.type === 'success' ? <CheckCircle2 size={16} /> : t.type === 'error' ? <AlertTriangle size={16} /> : <Info size={16} />}
-              <span>{t.message}</span>
-              <button type="button" aria-label="Dismiss" onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}><X size={14} /></button>
-            </div>
-          ))}
-        </div>
+        {feedback}
       </div>
     </AdminContext.Provider>
   )

@@ -3,7 +3,7 @@ import { CheckCheck, Mail, MailOpen, Reply, Trash2 } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, errorMessage, formatDateTime, ilikeOr, isMissingMigration, relativeTime } from '../lib'
 import type { ContactMessage, MessageStatus } from '../types'
-import { EmptyState, ErrorBox, FilterSelect, MessageStatusBadge, PageHeader, Pagination, Panel, SearchBox, Toolbar } from '../ui'
+import { EmptyState, ErrorBox, FilterSelect, MessageStatusBadge, PageHeader, Pagination, Panel, SearchBox, Toolbar } from '../../dashboard/ui'
 
 export function MessagesPage() {
   const admin = useAdmin()

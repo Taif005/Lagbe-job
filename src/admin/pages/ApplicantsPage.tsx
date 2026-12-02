@@ -3,7 +3,7 @@ import { UserSearch } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, embedCount, formatDate, ilikeOr } from '../lib'
 import type { CountEmbed, Profile } from '../types'
-import { Avatar, Badge, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../ui'
+import { Avatar, Badge, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Row = Pick<Profile, 'id' | 'full_name' | 'location' | 'headline' | 'skills' | 'education' | 'experience' | 'created_at' | 'profile_photo_url' | 'is_suspended'> & {
   applications: CountEmbed

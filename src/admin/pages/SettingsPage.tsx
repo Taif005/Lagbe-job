@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, CircleHelp, History, Loader2, SlidersHorizon
 import { useAdmin, useAsync } from '../hooks'
 import { db, errorMessage, formatDateTime, invokeAdminUsers } from '../lib'
 import type { AuditEntry } from '../types'
-import { Badge, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SkeletonRows, Toolbar } from '../ui'
+import { Badge, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Check = { label: string; state: 'ok' | 'fail' | 'warn'; detail: string }
 

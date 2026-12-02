@@ -3,7 +3,7 @@ import { Briefcase } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, embedCount, endOfDayIso, formatDate, formatSalary, ilikeOr, one, startOfDayIso } from '../lib'
 import type { CountEmbed, Job, SectionParams } from '../types'
-import { DateInput, EmptyState, ErrorBox, FilterChip, FilterSelect, JobStatusBadge, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../ui'
+import { DateInput, EmptyState, ErrorBox, FilterChip, FilterSelect, JobStatusBadge, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Row = Job & { recruiter: { id: string; full_name: string | null; company_name: string | null } | null; applications: CountEmbed }
 

@@ -3,7 +3,7 @@ import { FileText, ShieldCheck } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, embedCount, endOfDayIso, errorMessage, formatDate, one, openResumeFile, startOfDayIso } from '../lib'
 import type { CountEmbed, Resume, SectionParams } from '../types'
-import { DateInput, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../ui'
+import { DateInput, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Row = Resume & { owner: { id: string; full_name: string | null } | null; applications: CountEmbed }
 

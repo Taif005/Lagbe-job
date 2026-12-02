@@ -2,7 +2,7 @@ import { Briefcase, Building2, ClipboardList, FileText, Mail, RefreshCw, ShieldC
 import { useAdmin, useAsync } from '../hooks'
 import { daysAgo, db, isoDay, isMissingMigration, one, relativeTime } from '../lib'
 import type { DashboardStats, SeriesPoint } from '../types'
-import { AppStatusBadge, Avatar, BarChart, EmptyState, ErrorBox, JobStatusBadge, MessageStatusBadge, PageHeader, Panel, RoleBadge, StatCard } from '../ui'
+import { AppStatusBadge, Avatar, BarChart, EmptyState, ErrorBox, JobStatusBadge, MessageStatusBadge, PageHeader, Panel, RoleBadge, StatCard } from '../../dashboard/ui'
 
 type Recent = {
   users: { id: string; full_name: string | null; role: string; created_at: string; profile_photo_url: string | null }[]

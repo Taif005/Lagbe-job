@@ -3,7 +3,7 @@ import { Users } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { db, endOfDayIso, fetchAuthInfo, formatDate, ilikeOr, cleanSearch, startOfDayIso } from '../lib'
 import type { AuthInfo, Profile, SectionParams } from '../types'
-import { Avatar, Badge, DateInput, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, RoleBadge, SearchBox, SkeletonRows, Toolbar } from '../ui'
+import { Avatar, Badge, DateInput, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagination, Panel, RoleBadge, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Row = Pick<Profile, 'id' | 'full_name' | 'role' | 'phone' | 'location' | 'created_at' | 'profile_photo_url' | 'company_name' | 'headline' | 'is_suspended'>
 

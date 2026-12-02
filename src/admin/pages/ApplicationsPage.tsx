@@ -3,7 +3,7 @@ import { ClipboardList, FileText } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, endOfDayIso, errorMessage, formatDate, formatDateTime, one, openResumeFile, startOfDayIso } from '../lib'
 import type { SectionParams } from '../types'
-import { AppStatusBadge, DateInput, DetailGrid, EmptyState, ErrorBox, FilterChip, FilterSelect, Modal, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../ui'
+import { AppStatusBadge, DateInput, DetailGrid, EmptyState, ErrorBox, FilterChip, FilterSelect, Modal, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
 
 type Recruiter = { id: string; full_name: string | null; company_name: string | null }
 

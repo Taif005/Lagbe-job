@@ -56,6 +56,7 @@ Vite outputs the production build into `dist/`. For Vercel, import the GitHub re
 - Interview Practice Lab (self-review starter)
 - Contact Us form UI
 - Admin login entry under Contact Us
+- Recruiter dashboard at `/#/recruiter/overview` — see [RECRUITER_SETUP.md](RECRUITER_SETUP.md) for the required SQL migration
 - Admin dashboard at `/#/admin/overview` — see [ADMIN_SETUP.md](ADMIN_SETUP.md) for the required SQL migration, first-admin setup and Edge Function
 
 No user data is persisted yet. Do not use this starter to handle real accounts until authentication, authorization, RLS, recovery callbacks, and storage access have been implemented and tested.

@@ -1,21 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type DependencyList } from 'react'
+import { createContext, useContext } from 'react'
+import type { ConfirmOptions, ConfirmResult, ToastType } from '../dashboard/hooks'
 import type { AdminPrefs } from './lib'
 import type { AdminSection, Profile, SectionParams } from './types'
-
-export type ToastType = 'success' | 'error' | 'info'
-
-export type ConfirmOptions = {
-  title: string
-  message: string
-  confirmLabel?: string
-  danger?: boolean
-  /** When set, the admin must type this exact text to enable the confirm button. */
-  requireText?: string
-  /** Show a free-text input (e.g. suspension reason); its value is returned. */
-  inputLabel?: string
-}
-
-export type ConfirmResult = { confirmed: boolean; input: string }
 
 export type AdminContextValue = {
   me: Profile
@@ -43,45 +29,6 @@ export function useAdmin(): AdminContextValue {
   return ctx
 }
 
-export function useDebounced<T>(value: T, delay = 350): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), delay)
-    return () => window.clearTimeout(id)
-  }, [value, delay])
-  return debounced
-}
 
-export type AsyncState<T> = {
-  data: T | null
-  loading: boolean
-  error: unknown
-  reload: () => void
-}
-
-/**
- * Run an async loader whenever deps change. Ignores results from stale
- * requests so fast filter changes never show out-of-date rows.
- */
-export function useAsync<T>(loader: () => Promise<T>, deps: DependencyList): AsyncState<T> {
-  const [data, setData] = useState<T | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<unknown>(null)
-  const [tick, setTick] = useState(0)
-  const requestId = useRef(0)
-  const loaderRef = useRef(loader)
-  loaderRef.current = loader
-
-  useEffect(() => {
-    const id = ++requestId.current
-    setLoading(true)
-    setError(null)
-    loaderRef.current()
-      .then((result) => { if (id === requestId.current) setData(result) })
-      .catch((err: unknown) => { if (id === requestId.current) setError(err) })
-      .finally(() => { if (id === requestId.current) setLoading(false) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, tick])
-
-  return { data, loading, error, reload: () => setTick((t) => t + 1) }
-}
+export { useAsync, useDebounced } from '../dashboard/hooks'
+export type { AsyncState, ConfirmOptions, ConfirmResult, ToastType } from '../dashboard/hooks'

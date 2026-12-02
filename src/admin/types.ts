@@ -123,5 +123,4 @@ export type AuditEntry = {
   created_at: string
 }
 
-/** PostgREST returns embedded count as [{ count: n }]. */
-export type CountEmbed = { count: number }[] | null
+export type { CountEmbed } from '../dashboard/lib'

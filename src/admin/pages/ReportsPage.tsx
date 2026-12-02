@@ -3,7 +3,7 @@ import { Info } from 'lucide-react'
 import { useAdmin, useAsync } from '../hooks'
 import { daysAgo, db, isoDay, roleLabel } from '../lib'
 import type { SeriesPoint } from '../types'
-import { BarChart, BreakdownList, DateInput, EmptyState, ErrorBox, FilterSelect, JobStatusBadge, PageHeader, Panel, StatCard, Toolbar } from '../ui'
+import { BarChart, BreakdownList, DateInput, EmptyState, ErrorBox, FilterSelect, JobStatusBadge, PageHeader, Panel, StatCard, Toolbar } from '../../dashboard/ui'
 import { Briefcase, ClipboardList, UserPlus, Users } from 'lucide-react'
 
 type Summary = {
