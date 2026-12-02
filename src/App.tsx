@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight, Bookmark, Briefcase, Building2, CheckCircle2, ChevronRight,
   FileText, GraduationCap, LockKeyhole, Mail, Menu, MessageCircle, Search,
@@ -6,6 +6,10 @@ import {
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import './styles.css'
+
+// The admin dashboard is code-split so public visitors never download it.
+const AdminApp = lazy(() => import('./admin/AdminApp'))
+const isAdminHash = () => window.location.hash.startsWith('#/admin')
 
 type Page = 'home' | 'login' | 'register' | 'forgot' | 'practice' | 'contact' | 'admin' | 'admin-dashboard' | 'profile' | 'applicant-dashboard' | 'recruiter-dashboard'
 type Role = 'applicant' | 'recruiter' | 'admin'
@@ -27,8 +31,8 @@ const sampleJobs = [
 ]
 
 function App() {
-  const [page, setPage] = useState<Page>('home')
-  const [role, setRole] = useState<Role>('applicant')
+  const [page, setPage] = useState<Page>(() => (isAdminHash() ? 'admin-dashboard' : 'home'))
+  const [role, setRole] = useState<Role>(() => (isAdminHash() ? 'admin' : 'applicant'))
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState('')
@@ -37,9 +41,6 @@ function App() {
   const [practiceAnswer, setPracticeAnswer] = useState('')
   const [questionIndex, setQuestionIndex] = useState(0)
   const [savedJobs, setSavedJobs] = useState<string[]>([])
-  const [adminStats, setAdminStats] = useState({ users: 0, applicants: 0, recruiters: 0, jobs: 0, applications: 0, messages: 0 })
-  const [adminStatsLoading, setAdminStatsLoading] = useState(false)
-  const [adminStatsError, setAdminStatsError] = useState('')
   const [profileData, setProfileData] = useState<Record<string, string>>({})
   const [recruiterJobs, setRecruiterJobs] = useState<JobRecord[]>([])
   const [publicJobs, setPublicJobs] = useState<JobRecord[]>([])
@@ -63,6 +64,13 @@ const [resumeUploading, setResumeUploading] = useState(false)
 const [resumeDeleting, setResumeDeleting] = useState(false)
 const [resumeOpeningId, setResumeOpeningId] = useState<string | null>(null)
 
+
+ // Open the admin area when the URL hash changes to #/admin/... (e.g. typed or bookmarked).
+ useEffect(() => {
+  const onHashChange = () => { if (isAdminHash()) setPage('admin-dashboard') }
+  window.addEventListener('hashchange', onHashChange)
+  return () => window.removeEventListener('hashchange', onHashChange)
+ }, [])
 
  useEffect(() => {
   let cancelled = false
@@ -327,26 +335,12 @@ useEffect(() => {
 
   const showNotice = (message: string, type: NoticeType = 'info') => { setNotice(message); setNoticeType(type) }
   const clearNotice = () => setNotice('')
-  const go = (next: Page) => { setPage(next); clearNotice(); setLoading(false); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const go = (next: Page) => { if (next !== 'admin-dashboard' && isAdminHash()) window.history.replaceState(null, '', window.location.pathname + window.location.search); setPage(next); clearNotice(); setLoading(false); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openLogin = (selectedRole: Role = 'applicant') => { setRole(selectedRole); go(selectedRole === 'admin' ? 'admin' : 'login') }
 
-  const loadAdminDashboard = async () => {
-    if (!supabase) { setAdminStatsError('Supabase is not configured.'); return }
-    setAdminStatsLoading(true); setAdminStatsError('')
-    try {
-      const [users, jobs, applications, messages, applicants, recruiters] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('jobs').select('id', { count: 'exact', head: true }),
-        supabase.from('applications').select('id', { count: 'exact', head: true }),
-        supabase.from('contact_messages').select('id', { count: 'exact', head: true }),
-        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'employee'),
-        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'recruiter'),
-      ])
-      const failed = [users, jobs, applications, messages, applicants, recruiters].find((r) => r.error)
-      if (failed?.error) setAdminStatsError(`Some totals could not be loaded: ${failed.error.message}`)
-      setAdminStats({ users: users.count ?? 0, jobs: jobs.count ?? 0, applications: applications.count ?? 0, messages: messages.count ?? 0, applicants: applicants.count ?? 0, recruiters: recruiters.count ?? 0 })
-    } catch { setAdminStatsError('Could not load dashboard totals. Please try again.') }
-    finally { setAdminStatsLoading(false) }
+  const enterAdmin = () => {
+    if (!isAdminHash()) window.history.pushState(null, '', '#/admin/overview')
+    setPage('admin-dashboard')
   }
 
   const loadRecruiterJobs = async () => {
@@ -846,7 +840,7 @@ const handleApplyJob = async (job: JobRecord) => {
       const savedRole = String(savedProfile.role ?? databaseRole)
       setRole(savedRole === 'employee' ? 'applicant' : savedRole === 'recruiter' ? 'recruiter' : 'admin')
       setNotice(''); setMobileMenuOpen(false)
-      if (savedRole === 'admin') { setPage('admin-dashboard'); await loadAdminDashboard() }
+      if (savedRole === 'admin') enterAdmin()
       else if (savedRole === 'recruiter') { setPage('recruiter-dashboard'); await loadRecruiterJobs() }
       else setPage('applicant-dashboard')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -873,9 +867,11 @@ const handleApplyJob = async (job: JobRecord) => {
       // Some accounts may have been created before a profiles row existed. Create
       // the basic row from trusted Auth user metadata so they can finish their profile.
       const metadataRole = data.user.user_metadata?.role
-      const safeMetadataRole = metadataRole === 'recruiter' || metadataRole === 'admin' || metadataRole === 'employee'
+      // Never create an admin profile from client-side metadata. Admins are granted
+      // only from the Supabase SQL Editor or by another admin (enforced by a DB trigger).
+      const safeMetadataRole = metadataRole === 'recruiter' || metadataRole === 'employee'
         ? metadataRole
-        : (role === 'recruiter' ? 'recruiter' : role === 'admin' ? 'admin' : 'employee')
+        : (role === 'recruiter' ? 'recruiter' : 'employee')
       let profile = existingProfile
       if (!profile) {
         const { data: createdProfile, error: createProfileError } = await supabase
@@ -895,12 +891,13 @@ const handleApplyJob = async (job: JobRecord) => {
         profile = createdProfile
       }
 
+      if (profile.is_suspended) { await supabase.auth.signOut(); showNotice('This account has been suspended. Please contact support through the Contact Us page.', 'error'); return }
       const expectedRole = role === 'applicant' ? 'employee' : role
       if (profile.role !== expectedRole) { await supabase.auth.signOut(); showNotice('This account does not match the selected account type. Please choose the correct login.', 'error'); return }
       setRole(profile.role === 'employee' ? 'applicant' : profile.role)
       setProfileData(Object.fromEntries(Object.entries(profile as Record<string, unknown>).map(([key, value]) => [key, value == null ? '' : String(value)])))
       setNotice(''); setMobileMenuOpen(false)
-      if (profile.role === 'admin') { setPage('admin-dashboard'); await loadAdminDashboard() }
+      if (profile.role === 'admin') enterAdmin()
       else if (profile.role === 'recruiter') { setPage('recruiter-dashboard'); await loadRecruiterJobs() }
       else setPage('applicant-dashboard')
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -1018,10 +1015,6 @@ const handleApplyJob = async (job: JobRecord) => {
     const isRecruiter = role === 'recruiter'
     return <section className="subpage profile-page"><div className="section-wrap"><button type="button" className="back-link" onClick={() => go(isRecruiter ? 'recruiter-dashboard' : 'applicant-dashboard')}><ChevronRight size={16} className="back-chevron" /> Back to dashboard</button><div className="section-heading"><p className="eyebrow">{isRecruiter ? 'RECRUITER ACCOUNT' : 'APPLICANT ACCOUNT'}</p><h1>{isRecruiter ? 'Build your recruiter profile.' : 'Make your profile stand out.'}</h1><p>{isRecruiter ? 'Tell candidates about you and your company.' : 'Help employers understand your background and skills.'}</p></div>{renderNotice()}<form className="profile-form" onSubmit={handleSaveProfile}><section className="profile-card"><h2>Personal information</h2><div className="profile-grid"><label>Full name<input name="full_name" defaultValue={profileData.full_name || ''} required minLength={2} /></label><label>Phone number<input name="phone" type="tel" defaultValue={profileData.phone || ''} placeholder="+880..." /></label><label>Location<input name="location" defaultValue={profileData.location || ''} placeholder="Dhaka, Bangladesh" /></label><label>Profile photo URL<input name="profile_photo_url" type="url" defaultValue={profileData.profile_photo_url || ''} placeholder="https://..." /></label></div></section>{isRecruiter ? <section className="profile-card"><h2>Company information</h2><div className="profile-grid"><label>Company name<input name="company_name" defaultValue={profileData.company_name || ''} required /></label><label>Your designation<input name="designation" defaultValue={profileData.designation || ''} placeholder="HR Manager, Recruiter..." /></label><label>Company location<input name="company_location" defaultValue={profileData.company_location || ''} /></label><label>Company website<input name="company_website" type="url" defaultValue={profileData.company_website || ''} placeholder="https://..." /></label><label>Company logo URL<input name="company_logo_url" type="url" defaultValue={profileData.company_logo_url || ''} placeholder="https://..." /></label><label className="profile-full">Company description<textarea name="company_description" rows={4} defaultValue={profileData.company_description || ''} /></label></div></section> : <section className="profile-card"><h2>Career information</h2><div className="profile-grid"><label className="profile-full">Professional headline<input name="headline" defaultValue={profileData.headline || ''} placeholder="e.g. Junior Frontend Developer" /></label><label>Education<textarea name="education" rows={3} defaultValue={profileData.education || ''} placeholder="Degree, institution, graduation year" /></label><label>Skills<textarea name="skills" rows={3} defaultValue={profileData.skills || ''} placeholder="React, communication, Excel..." /></label><label className="profile-full">Experience<textarea name="experience" rows={4} defaultValue={profileData.experience || ''} placeholder="Work history, internships, projects, achievements" /></label></div></section>}<div className="profile-actions"><button className="button button-dark" type="submit" disabled={loading}>{loading ? 'Saving...' : 'Save profile'}</button><button className="button button-outline" type="button" onClick={() => void signOut()}>Sign out</button></div></form></div></section>
   }
-
-  const renderAdminDashboard = () => <section className="subpage"><div className="section-wrap"><div className="section-heading"><p className="eyebrow"><ShieldCheck size={15} /> ADMINISTRATION</p><h1>Admin dashboard</h1><p>Monitor the Job Hunt platform from one place.</p></div><div className="admin-dashboard-toolbar"><p className="muted-copy">Overview of records currently available in your Supabase database.</p><div className="admin-dashboard-actions"><button type="button" className="button button-outline" onClick={() => void loadAdminDashboard()} disabled={adminStatsLoading}>{adminStatsLoading ? 'Refreshing...' : 'Refresh totals'}</button><button type="button" className="button button-dark" onClick={() => void signOut()}>Sign out</button></div></div>{adminStatsError && <p className="inline-notice" role="status" data-type="error">{adminStatsError}</p>}<div className="admin-stats-grid">{[{ label: 'Total profiles', value: adminStats.users, icon: <Users size={22} />, detail: 'Records in profiles' }, { label: 'Applicants', value: adminStats.applicants, icon: <Users size={22} />, detail: 'Role employee' }, { label: 'Recruiters', value: adminStats.recruiters, icon: <Building2 size={22} />, detail: 'Role recruiter' }, { label: 'Job listings', value: adminStats.jobs, icon: <Briefcase size={22} />, detail: 'Records in jobs' }, { label: 'Applications', value: adminStats.applications, icon: <FileText size={22} />, detail: 'Records in applications' }, { label: 'Contact messages', value: adminStats.messages, icon: <MessageCircle size={22} />, detail: 'Records in contact_messages' }].map((item) => <article className="admin-stat-card" key={item.label}><span className="admin-stat-icon">{item.icon}</span><p>{item.label}</p><strong>{adminStatsLoading ? '…' : item.value}</strong><small>{item.detail}</small></article>)}</div><div className="admin-panel"><h2>Next management tools</h2><p className="muted-copy">User management, job moderation, application monitoring, and a contact inbox need their own secure actions and views.</p></div></div></section>
-
-
 
 const renderApplicantDashboard = () => (
   <section className="subpage">
@@ -1813,6 +1806,18 @@ const renderRecruiterDashboard = () => (
   </section>
 )
 
+  if (page === 'admin-dashboard') {
+    return (
+      <Suspense fallback={<div className="admin-loading" role="status">Loading admin dashboard…</div>}>
+        <AdminApp
+          onLoginRequired={() => { setRole('admin'); go('admin'); showNotice('Please sign in with an administrator account.', 'info') }}
+          onSignedOut={() => { setProfileData({}); setRole('applicant'); go('home'); showNotice('You have been signed out.', 'success') }}
+          onExit={() => go('home')}
+        />
+      </Suspense>
+    )
+  }
+
   return <div className="app-shell">
     {!isSupabaseConfigured && <div className="setup-banner"><span className="setup-dot" /> Demo mode: Connect your Supabase settings to enable account features.</div>}
     <header className="site-header"><div className="header-inner"><button type="button" className="brand" onClick={() => go('home')} aria-label="Job Hunt home"><span className="brand-mark"><Briefcase size={22} /></span><span>Job<span className="brand-light">Hunt</span></span></button><button type="button" className="menu-toggle" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={23} /> : <Menu size={23} />}</button><nav className={`main-nav${mobileMenuOpen ? ' nav-open' : ''}`} aria-label="Main navigation"><button type="button" className="nav-link" onClick={() => go('home')}>Home</button><button type="button" className="nav-link" onClick={() => go('practice')}>Interview Practice</button><button type="button" className="nav-link" onClick={() => go('contact')}>Contact Us</button><button type="button" className="button button-dark button-small" onClick={() => openLogin('applicant')}>Sign in <ArrowRight size={16} /></button></nav></div></header>
@@ -1966,7 +1971,7 @@ const renderRecruiterDashboard = () => (
         <section className="practice-promo"><div className="section-wrap practice-promo-inner"><div><span className="practice-icon"><MessageCircle size={25} /></span><p className="eyebrow">INTERVIEW PRACTICE LAB</p><h2>Prepare today. Shine tomorrow.</h2><p>Practise common interview questions, organize your thoughts, and build confidence before your next interview.</p><button type="button" className="button button-dark" onClick={() => go('practice')}>Start practising <ArrowRight size={17} /></button></div><div className="practice-decoration" aria-hidden="true"><div className="practice-orbit" /><div className="practice-bubble"><MessageCircle size={34} /><span>You've got this!</span></div><div className="practice-bubble bubble-secondary"><CheckCircle2 size={24} /><span>Keep growing</span></div></div></div></section>
         <section className="bottom-cta"><div className="section-wrap bottom-cta-inner"><div><p className="eyebrow">READY FOR WHAT'S NEXT?</p><h2>Your next opportunity starts with one step.</h2><p>Sign in and get ready for your next career move.</p></div><button type="button" className="button button-light" onClick={() => openLogin('applicant')}>Get started <ArrowRight size={17} /></button></div></section>
       </>}
-      {page === 'login' && renderLogin()}{page === 'register' && renderRegister()}{page === 'admin' && renderLogin()}{page === 'admin-dashboard' && renderAdminDashboard()}{page === 'profile' && renderProfile()}{page === 'applicant-dashboard' && renderApplicantDashboard()}{page === 'recruiter-dashboard' && renderRecruiterDashboard()}
+      {page === 'login' && renderLogin()}{page === 'register' && renderRegister()}{page === 'admin' && renderLogin()}{page === 'profile' && renderProfile()}{page === 'applicant-dashboard' && renderApplicantDashboard()}{page === 'recruiter-dashboard' && renderRecruiterDashboard()}
       {page === 'forgot' && <section className="subpage"><button type="button" className="back-link" onClick={() => go('login')}><ChevronRight size={16} className="back-chevron" /> Back to sign in</button><div className="simple-form-wrap"><div className="auth-card recovery-card"><div className="auth-mark"><Mail size={27} /></div><p className="eyebrow">ACCOUNT RECOVERY</p><h1>Forgot your password?</h1><p className="muted-copy">Enter your account email address and we'll request a password recovery email through Supabase.</p><form onSubmit={handleForgotPassword}><label htmlFor="recovery-email">Email address</label><input id="recovery-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required /><button type="submit" className="button button-dark full-width" disabled={loading}>{loading ? 'Sending request...' : 'Send recovery email'} {!loading && <ArrowRight size={17} />}</button></form>{renderNotice()}<div className="recovery-help"><ShieldCheck size={18} /> Check your inbox and spam folder after requesting a recovery email.</div><p className="auth-footnote">Remember your password? <button type="button" className="inline-link" onClick={() => go('login')}>Back to sign in</button></p></div></div></section>}
       {page === 'practice' && <section className="subpage practice-page"><div className="section-wrap"><div className="practice-page-heading"><p className="eyebrow"><Sparkles size={15} /> INTERVIEW PRACTICE LAB</p><h1>Practise today. Shine tomorrow.</h1><p>Work through common interview questions at your own pace. Think through your answers before your next interview.</p></div><div className="practice-workspace"><div className="question-list"><p className="eyebrow">PRACTICE QUESTIONS</p>{practiceQuestions.map((item, index) => <button type="button" key={item.question} className={`question-choice${questionIndex === index ? ' active' : ''}`} onClick={() => { setQuestionIndex(index); setPracticeAnswer(''); clearNotice() }}><span className="question-number">{`0${index + 1}`}</span><span>{item.question}</span>{questionIndex === index && <ChevronRight size={17} />}</button>)}</div><div className="answer-panel"><div className="answer-panel-top"><span>QUESTION {questionIndex + 1} OF {practiceQuestions.length}</span><span>{Math.round(((questionIndex + 1) / practiceQuestions.length) * 100)}% through</span></div><div className="practice-progress"><span style={{ width: `${((questionIndex + 1) / practiceQuestions.length) * 100}%` }} /></div><h2>{practiceQuestions[questionIndex].question}</h2><p className="answer-tips"><Sparkles size={17} /> {practiceQuestions[questionIndex].tip}</p><textarea id="practice-answer" aria-label="Your answer" rows={7} placeholder="Write your answer here. Try using a real example from your experience..." value={practiceAnswer} onChange={(e) => setPracticeAnswer(e.target.value)} /><div className="practice-actions"><button type="button" className="button button-outline" onClick={() => { setQuestionIndex((current) => Math.max(0, current - 1)); setPracticeAnswer(''); clearNotice() }} disabled={questionIndex === 0}>Previous</button><button type="button" className="button button-dark" onClick={() => { if (questionIndex < practiceQuestions.length - 1) { setQuestionIndex((current) => current + 1); setPracticeAnswer(''); clearNotice() } else showNotice('You have reached the end of the practice questions. Review your answers and keep practising!', 'success') }}>{questionIndex === practiceQuestions.length - 1 ? 'Finish practice' : 'Next question'} <ArrowRight size={17} /></button></div>{renderNotice()}<p className="practice-save-note">Your answers currently stay in this browser session and aren't saved to your account.</p></div></div></div></section>}
       {page === 'contact' && <section className="subpage contact-page"><div className="section-wrap"><div className="section-heading"><p className="eyebrow">WE'RE HERE TO HELP</p><h1>Let's start a conversation.</h1><p>Have a question, feedback, or suggestion? Send our team a message using the form below.</p></div><div className="contact-layout"><div className="contact-detail"><span className="practice-icon"><MessageCircle size={25} /></span><h2>Let's talk</h2><p>We'd love to hear from you. Tell us how we can help improve your Job Hunt experience.</p><div className="contact-detail-item"><Mail size={19} /><span>Send us a message through the contact form.</span></div><div className="contact-detail-item"><ShieldCheck size={19} /><span>Your message will be stored in our contact messages table.</span></div><div className="admin-entry"><p>Authorized personnel only</p><button type="button" className="button button-outline" onClick={() => openLogin('admin')}><ShieldCheck size={17} /> Admin</button></div></div><div className="contact-card"><h2>Send a message</h2><p className="muted-copy">Fill in the details and our team can review your message.</p><form onSubmit={handleContact}><label htmlFor="contact-name">Full name</label><input id="contact-name" name="name" type="text" placeholder="Your name" autoComplete="name" required /><label htmlFor="contact-email">Email address</label><input id="contact-email" name="email" type="email" placeholder="you@example.com" required /><label htmlFor="contact-subject">Subject</label><input id="contact-subject" name="subject" type="text" placeholder="How can we help?" required /><label htmlFor="contact-message">Message</label><textarea id="contact-message" name="message" rows={5} placeholder="Write your message..." required /><button type="submit" className="button button-dark full-width" disabled={loading}>{loading ? 'Sending...' : 'Send message'} {!loading && <ArrowRight size={17} />}</button></form>{renderNotice()}</div></div></div></section>}

@@ -1714,3 +1714,11 @@ form .button {
 .profile-full { grid-column: 1 / -1; }
 .profile-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 640px) { .profile-card { padding: 18px; } .profile-grid { grid-template-columns: 1fr; } .profile-full { grid-column: auto; } }
+/* Fallback shown while the code-split admin dashboard loads */
+.admin-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-weight: 600;
+}
