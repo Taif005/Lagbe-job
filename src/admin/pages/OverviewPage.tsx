@@ -1,25 +1,29 @@
-import { Briefcase, Building2, ClipboardList, FileText, Mail, RefreshCw, ShieldCheck, UserPlus, Users, UserSearch, FilePen, Archive, Rocket, BarChart3 } from 'lucide-react'
+import { Briefcase, Building2, ClipboardList, FileText, Mail, RefreshCw, ShieldCheck, UserPlus, Users, UserSearch, FilePen, Archive, Rocket, BarChart3, CalendarClock } from 'lucide-react'
 import { useAdmin, useAsync } from '../hooks'
 import { daysAgo, db, isoDay, isMissingMigration, one, relativeTime } from '../lib'
 import type { DashboardStats, SeriesPoint } from '../types'
-import { AppStatusBadge, Avatar, BarChart, EmptyState, ErrorBox, JobStatusBadge, MessageStatusBadge, PageHeader, Panel, RoleBadge, StatCard } from '../../dashboard/ui'
+import { Avatar, BarChart, EmptyState, ErrorBox, JobStatusBadge, MessageStatusBadge, PageHeader, Panel, RoleBadge, StatCard } from '../../dashboard/ui'
+import { ApplicationStatusBadge } from '../../dashboard/status'
+import { formatInterviewTime } from '../../dashboard/status'
 
 type Recent = {
   users: { id: string; full_name: string | null; role: string; created_at: string; profile_photo_url: string | null }[]
   jobs: { id: string; title: string; company: string; status: string; created_at: string }[]
   applications: { id: string; status: string | null; applied_at: string; job: { id: string; title: string } | null; applicant: { id: string; full_name: string | null } | null }[]
   messages: { id: string; name: string | null; subject: string | null; status?: string | null; created_at: string }[]
+  interviews: { id: string; scheduled_at: string; ends_at: string | null; application: { id: string; applicant: { full_name: string | null } | null; job: { title: string } | null } | null }[] | null
 }
 
 async function loadOverview(): Promise<{ stats: DashboardStats; series: SeriesPoint[]; recent: Recent }> {
   const client = db()
-  const [stats, series, users, jobs, apps, messages] = await Promise.all([
+  const [stats, series, users, jobs, apps, messages, interviews] = await Promise.all([
     client.rpc('admin_dashboard_stats'),
     client.rpc('admin_activity_series', { p_from: daysAgo(29), p_to: isoDay(new Date()) }),
     client.from('profiles').select('id, full_name, role, created_at, profile_photo_url').order('created_at', { ascending: false }).limit(6),
     client.from('jobs').select('id, title, company, status, created_at').order('created_at', { ascending: false }).limit(6),
     client.from('applications').select('id, status, applied_at, job:jobs(id, title), applicant:profiles(id, full_name)').order('applied_at', { ascending: false }).limit(6),
     client.from('contact_messages').select('id, name, subject, status, created_at').order('created_at', { ascending: false }).limit(6),
+    client.from('interviews').select('id, scheduled_at, ends_at, application:applications(id, applicant:profiles(full_name), job:jobs(title))').eq('status', 'scheduled').gte('scheduled_at', new Date().toISOString()).order('scheduled_at').limit(6),
   ])
   for (const r of [stats, series, users, jobs, apps, messages]) if (r.error) throw r.error
   return {
@@ -30,6 +34,10 @@ async function loadOverview(): Promise<{ stats: DashboardStats; series: SeriesPo
       jobs: (jobs.data ?? []) as Recent['jobs'],
       applications: (apps.data ?? []).map((a) => ({ ...a, job: one(a.job), applicant: one(a.applicant) })) as Recent['applications'],
       messages: (messages.data ?? []) as Recent['messages'],
+      interviews: interviews.error ? null : (interviews.data ?? []).map((i) => {
+        const app = one(i.application as unknown as { id: string; applicant: unknown; job: unknown } | null)
+        return { ...i, application: app ? { id: app.id, applicant: one(app.applicant as { full_name: string | null } | null), job: one(app.job as { title: string } | null) } : null }
+      }) as Recent['interviews'],
     },
   }
 }
@@ -80,6 +88,7 @@ export function OverviewPage() {
         <StatCard label="Closed jobs" value={s?.jobs_closed} icon={<Archive size={17} />} loading={loading && !s} />
         <StatCard label="Applications" value={s?.applications} icon={<ClipboardList size={17} />} hint={s ? `${s.applications_7d} in last 7 days` : undefined} loading={loading && !s} onClick={() => admin.navigate('applications')} />
         <StatCard label="Resumes" value={s?.resumes} icon={<FileText size={17} />} loading={loading && !s} onClick={() => admin.navigate('resumes')} />
+        <StatCard label="Upcoming interviews" value={s?.interviews_upcoming} icon={<CalendarClock size={17} />} hint={s?.interviews_next_7d !== undefined ? `${s.interviews_next_7d} in the next 7 days` : undefined} loading={loading && !s} onClick={() => admin.navigate('interviews')} />
         <StatCard label="New messages" value={s?.messages_new} icon={<Mail size={17} />} hint={s ? `${s.messages} total` : undefined} loading={loading && !s} onClick={() => admin.navigate('messages')} />
       </div>
 
@@ -124,9 +133,23 @@ export function OverviewPage() {
             <ul className="adm-list">
               {(data?.recent.applications ?? []).map((a) => (
                 <li key={a.id}>
-                  <button type="button" className="adm-list-btn" onClick={() => a.job && admin.openJob(a.job.id)}>
+                  <button type="button" className="adm-list-btn" onClick={() => admin.openApplication(a.id)}>
                     <span className="adm-list-main"><strong>{a.applicant?.full_name || 'Applicant'}</strong><span>{a.job?.title || 'Job unavailable'} · {relativeTime(a.applied_at)}</span></span>
-                    <AppStatusBadge status={a.status} />
+                    <ApplicationStatusBadge status={a.status} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel title="Upcoming interviews" actions={<button type="button" className="adm-link" onClick={() => admin.navigate('interviews')}>All interviews</button>} flush>
+          {data && data.recent.interviews === null ? <div className="adm-pad"><p className="adm-muted adm-small">Interview data is unavailable.</p></div>
+            : data && data.recent.interviews?.length === 0 ? <EmptyState icon={<CalendarClock size={20} />} title="No upcoming interviews" /> : (
+            <ul className="adm-list">
+              {(data?.recent.interviews ?? []).map((i) => (
+                <li key={i.id}>
+                  <button type="button" className="adm-list-btn" onClick={() => i.application && admin.openApplication(i.application.id)}>
+                    <span className="adm-list-main"><strong>{i.application?.applicant?.full_name || 'Applicant'}</strong><span>{formatInterviewTime(i.scheduled_at, i.ends_at)} · {i.application?.job?.title}</span></span>
                   </button>
                 </li>
               ))}

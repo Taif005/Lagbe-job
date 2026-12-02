@@ -10,8 +10,10 @@ export type AdminSection =
   | 'applicants'
   | 'applications'
   | 'resumes'
+  | 'interviews'
   | 'reports'
   | 'messages'
+  | 'audit'
   | 'settings'
   | 'profile'
 
@@ -25,6 +27,9 @@ export type SectionParams = {
   recruiterLabel?: string
   resumeId?: string
   resumeLabel?: string
+  /** Pre-filter the audit log to one record. */
+  auditTable?: string
+  auditTargetId?: string
 }
 
 export type Profile = {
@@ -109,6 +114,10 @@ export type DashboardStats = {
   resumes: number
   messages: number
   messages_new: number
+  /** Added by migration 003 (absent before it is applied). */
+  interviews_upcoming?: number
+  interviews_next_7d?: number
+  interviews_total?: number
 }
 
 export type SeriesPoint = { day: string; users: number; jobs: number; applications: number }
@@ -124,3 +133,14 @@ export type AuditEntry = {
 }
 
 export type { CountEmbed } from '../dashboard/lib'
+
+export type PlatformSettings = {
+  id: number
+  support_email: string | null
+  support_phone: string | null
+  office_address: string | null
+  announcement: string | null
+  announcement_active: boolean
+  updated_at: string
+  updated_by: string | null
+}

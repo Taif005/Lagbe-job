@@ -27,7 +27,7 @@ export function RecruitersPage() {
   const { data, loading, error, reload } = useAsync(async () => {
     const s = SORTS[sort]
     let q = db().from('profiles')
-      .select('id, full_name, company_name, company_location, company_website, company_logo_url, designation, created_at, is_suspended, jobs!jobs_recruiter_id_fkey(id, status, applications(count))', { count: 'exact' })
+      .select('id, full_name, company_name, company_location, company_website, company_logo_url, designation, company_description, created_at, is_suspended, jobs!jobs_recruiter_id_fkey(id, status, applications(count))', { count: 'exact' })
       .eq('role', 'recruiter')
     if (cleanSearch(term)) q = q.or(ilikeOr(['full_name', 'company_name', 'company_location', 'designation'], term))
     if (status === 'suspended') q = q.eq('is_suspended', true)
@@ -76,7 +76,7 @@ export function RecruitersPage() {
                         <td className="adm-num adm-hide-sm">{apps}</td>
                         <td className="adm-hide-sm adm-nowrap">{formatDate(r.created_at)}</td>
                         <td>
-                          {jobs.length > 0 && <button type="button" className="adm-link adm-nowrap" onClick={(e) => { e.stopPropagation(); admin.navigate('jobs', { recruiterId: r.id, recruiterLabel: r.full_name || r.company_name || 'Recruiter' }) }}>View jobs</button>}
+                          {jobs.length > 0 && <div className="adm-row-actions"><button type="button" className="adm-link adm-nowrap" onClick={(e) => { e.stopPropagation(); admin.navigate('jobs', { recruiterId: r.id, recruiterLabel: r.full_name || r.company_name || 'Recruiter' }) }}>Jobs</button>{apps > 0 && <button type="button" className="adm-link adm-nowrap" onClick={(e) => { e.stopPropagation(); admin.navigate('applications', { recruiterId: r.id, recruiterLabel: r.full_name || r.company_name || 'Recruiter' }) }}>Applications</button>}</div>}
                         </td>
                       </tr>
                     )

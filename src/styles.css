@@ -1723,32 +1723,11 @@ form .button {
   font-weight: 600;
 }
 
-/* Applicant notifications list */
-.notification-list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: grid;
+/* Admin-managed announcement banner (platform_settings) */
+.announcement-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-}
-
-.notification-list li {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--white);
-  font-size: 14px;
-}
-
-.notification-list li.is-unread {
-  border-color: #cfd8bf;
-  background: var(--olive-tint);
-  font-weight: 600;
-}
-
-.notification-list small {
-  color: var(--muted);
-  font-weight: 400;
+  text-align: center;
 }

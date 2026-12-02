@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3, Bell, Briefcase, Building2, ChevronsLeft, ChevronsRight, FileText, Home,
-  LayoutDashboard, Loader2, LogOut, Mail, Menu, Settings, ShieldAlert,
+  LayoutDashboard, Loader2, LogOut, Mail, Menu, Settings, ShieldAlert, CalendarClock, History,
   UserCircle, Users, UserSearch, ClipboardList, X,
 } from 'lucide-react'
 import { AdminContext, type AdminContextValue } from './hooks'
@@ -20,6 +20,9 @@ import { ResumesPage } from './pages/ResumesPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { InterviewsPage } from './pages/InterviewsPage'
+import { AuditPage } from './pages/AuditPage'
+import { ApplicationDetail } from './ApplicationDetail'
 import { ProfilePage } from './pages/ProfilePage'
 import '../dashboard/dashboard.css'
 import { useFeedback } from '../dashboard/Feedback'
@@ -42,13 +45,15 @@ type Guard =
 const NAV: { id: AdminSection; label: string; icon: ReactNode; group: 'main' | 'manage' | 'insight' | 'account' }[] = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={17} />, group: 'main' },
   { id: 'users', label: 'Users', icon: <Users size={17} />, group: 'manage' },
-  { id: 'jobs', label: 'Jobs', icon: <Briefcase size={17} />, group: 'manage' },
   { id: 'recruiters', label: 'Recruiters', icon: <Building2 size={17} />, group: 'manage' },
   { id: 'applicants', label: 'Applicants', icon: <UserSearch size={17} />, group: 'manage' },
+  { id: 'jobs', label: 'Jobs', icon: <Briefcase size={17} />, group: 'manage' },
   { id: 'applications', label: 'Applications', icon: <ClipboardList size={17} />, group: 'manage' },
   { id: 'resumes', label: 'Resumes', icon: <FileText size={17} />, group: 'manage' },
-  { id: 'reports', label: 'Reports', icon: <BarChart3 size={17} />, group: 'insight' },
+  { id: 'interviews', label: 'Interviews', icon: <CalendarClock size={17} />, group: 'manage' },
   { id: 'messages', label: 'Messages', icon: <Mail size={17} />, group: 'insight' },
+  { id: 'reports', label: 'Reports', icon: <BarChart3 size={17} />, group: 'insight' },
+  { id: 'audit', label: 'Audit logs', icon: <History size={17} />, group: 'insight' },
   { id: 'settings', label: 'Settings', icon: <Settings size={17} />, group: 'account' },
   { id: 'profile', label: 'My profile', icon: <UserCircle size={17} />, group: 'account' },
 ]
@@ -71,6 +76,7 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
   const [refreshKey, setRefreshKey] = useState(0)
   const [userId, setUserId] = useState<string | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
+  const [applicationId, setApplicationId] = useState<string | null>(null)
   const [newMessages, setNewMessages] = useState<number | null>(null)
   const { toast, confirm, element: feedback } = useFeedback()
   const callbacks = useRef({ onLoginRequired, onExit })
@@ -124,6 +130,9 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
     const onHash = () => {
       if (!window.location.hash.startsWith('#/admin')) { callbacks.current.onExit(); return }
       setSection(sectionFromHash())
+      setUserId(null)
+      setJobId(null)
+      setApplicationId(null)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -135,6 +144,7 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
     setSection(next)
     setUserId(null)
     setJobId(null)
+    setApplicationId(null)
     setMobileNav(false)
     if (window.location.hash !== `#/admin/${next}`) window.history.pushState(null, '', `#/admin/${next}`)
     document.querySelector('.adm-main')?.scrollTo({ top: 0 })
@@ -165,8 +175,9 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
     prefs,
     setPrefs,
     navigate,
-    openUser: (id: string) => { setJobId(null); setUserId(id) },
-    openJob: (id: string) => { setUserId(null); setJobId(id) },
+    openUser: (id: string) => { setJobId(null); setApplicationId(null); setUserId(id) },
+    openJob: (id: string) => { setUserId(null); setApplicationId(null); setJobId(id) },
+    openApplication: (id: string) => { setUserId(null); setJobId(null); setApplicationId(id) },
     refreshKey,
     notifyChanged,
     toast,
@@ -212,6 +223,8 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
       case 'resumes': return <ResumesPage key={pageKey} params={params} />
       case 'reports': return <ReportsPage />
       case 'messages': return <MessagesPage />
+      case 'interviews': return <InterviewsPage key={pageKey} />
+      case 'audit': return <AuditPage key={pageKey} params={params} />
       case 'settings': return <SettingsPage />
       case 'profile': return <ProfilePage />
     }
@@ -301,6 +314,7 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
 
         {userId && <UserDetail id={userId} onClose={() => setUserId(null)} />}
         {jobId && <JobDetail id={jobId} onClose={() => setJobId(null)} />}
+        {applicationId && <ApplicationDetail id={applicationId} onClose={() => setApplicationId(null)} />}
 
         {feedback}
       </div>

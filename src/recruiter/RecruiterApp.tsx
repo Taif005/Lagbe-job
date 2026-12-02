@@ -120,6 +120,8 @@ export default function RecruiterApp({ onLoginRequired, onSignedOut, onExit }: P
       if (!window.location.hash.startsWith(HASH)) { callbacks.current.onExit(); return }
       setSection(sectionFromHash())
       setParams({})
+      setJobId(null)
+      setApplicationId(null)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)

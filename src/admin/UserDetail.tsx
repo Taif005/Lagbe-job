@@ -3,7 +3,8 @@ import { Briefcase, ClipboardList, ExternalLink, FileText, Pencil, ShieldOff, Sh
 import { useAdmin, useAsync } from './hooks'
 import { db, embedCount, errorMessage, fetchAuthInfo, formatDate, formatDateTime, invokeAdminUsers, one, openResumeFile, roleLabel, safeUrl } from './lib'
 import type { AuthInfo, CountEmbed, Job, Profile, Resume } from './types'
-import { AppStatusBadge, Avatar, Badge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText, RoleBadge } from '../dashboard/ui'
+import { Avatar, Badge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText, RoleBadge } from '../dashboard/ui'
+import { ApplicationStatusBadge } from '../dashboard/status'
 
 type Detail = {
   profile: Profile
@@ -318,7 +319,7 @@ export function UserDetail({ id, onClose }: { id: string; onClose: () => void })
                         {data.applications.map((a) => (
                           <li key={a.id}>
                             {a.job ? <button type="button" className="adm-link" onClick={() => admin.openJob(a.job!.id)}>{a.job.title}</button> : <span className="adm-muted">Job unavailable</span>}
-                            <span className="adm-mini-meta"><AppStatusBadge status={a.status} /> {a.job?.company} · {formatDate(a.applied_at)}</span>
+                            <span className="adm-mini-meta"><ApplicationStatusBadge status={a.status} /> {a.job?.company} · {formatDate(a.applied_at)}</span>
                           </li>
                         ))}
                       </ul>

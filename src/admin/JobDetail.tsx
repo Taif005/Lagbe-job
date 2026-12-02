@@ -3,7 +3,8 @@ import { Archive, ClipboardList, Pencil, Rocket, RotateCcw, Trash2 } from 'lucid
 import { useAdmin, useAsync } from './hooks'
 import { db, errorMessage, formatDate, formatDateTime, formatSalary, one } from './lib'
 import type { Job, JobStatus } from './types'
-import { AppStatusBadge, DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText } from '../dashboard/ui'
+import { DetailGrid, Drawer, ErrorBox, JobStatusBadge, LongText } from '../dashboard/ui'
+import { ApplicationStatusBadge } from '../dashboard/status'
 
 type Detail = {
   job: Job
@@ -161,7 +162,7 @@ export function JobDetail({ id, onClose }: { id: string; onClose: () => void }) 
               {data.recent.map((a) => (
                 <li key={a.id}>
                   {a.applicant ? <button type="button" className="adm-link" onClick={() => admin.openUser(a.applicant!.id)}>{a.applicant.full_name || 'Applicant'}</button> : <span className="adm-muted">Applicant unavailable</span>}
-                  <span className="adm-mini-meta"><AppStatusBadge status={a.status} /> {formatDate(a.applied_at)}</span>
+                  <span className="adm-mini-meta"><ApplicationStatusBadge status={a.status} /> {formatDate(a.applied_at)}</span>
                 </li>
               ))}
             </ul>

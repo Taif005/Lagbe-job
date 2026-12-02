@@ -2,24 +2,25 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight, Bookmark, Briefcase, Building2, CheckCircle2, ChevronRight,
   FileText, GraduationCap, LockKeyhole, Mail, Menu, MessageCircle, Search,
-  ShieldCheck, Sparkles, Users, X, Trash2,
+  ShieldCheck, Sparkles, Users, X,
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
-import { ApplicantUpdates, APPLICATION_STATUS_LABEL } from './applicant/ApplicantUpdates'
 import './styles.css'
 
 // The admin dashboard is code-split so public visitors never download it.
 const AdminApp = lazy(() => import('./admin/AdminApp'))
 const RecruiterApp = lazy(() => import('./recruiter/RecruiterApp'))
+const ApplicantApp = lazy(() => import('./applicant/ApplicantApp'))
 const isAdminHash = () => window.location.hash.startsWith('#/admin')
 const isRecruiterHash = () => window.location.hash.startsWith('#/recruiter')
-const pageFromHash = (): Page => (isAdminHash() ? 'admin-dashboard' : isRecruiterHash() ? 'recruiter-dashboard' : 'home')
+const isApplicantHash = () => window.location.hash.startsWith('#/applicant')
+const pageFromHash = (): Page => (isAdminHash() ? 'admin-dashboard' : isRecruiterHash() ? 'recruiter-dashboard' : isApplicantHash() ? 'applicant-dashboard' : 'home')
 
 type Page = 'home' | 'login' | 'register' | 'forgot' | 'practice' | 'contact' | 'admin' | 'admin-dashboard' | 'profile' | 'applicant-dashboard' | 'recruiter-dashboard'
 type Role = 'applicant' | 'recruiter' | 'admin'
 type NoticeType = 'success' | 'error' | 'info'
 type JobRecord = { id: string; recruiter_id: string; title: string; company: string; description: string; location: string | null; salary_min: number | null; salary_max: number | null; deadline: string | null; status: string; created_at: string; updated_at: string }
-type ResumeRecord = { id: string; employee_id: string; file_name: string; storage_path: string; created_at: string }
+type SiteSettings = { support_email: string | null; support_phone: string | null; office_address: string | null; announcement: string | null; announcement_active: boolean }
 
 const practiceQuestions = [
   { question: 'Tell me about yourself.', tip: 'Briefly describe your background, relevant skills, achievements, and career goals.' },
@@ -49,24 +50,26 @@ function App() {
   const [publicJobs, setPublicJobs] = useState<JobRecord[]>([])
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null)
   const [appliedJobIds, setAppliedJobIds] = useState<string[]>([])
-  const [applicationCount, setApplicationCount] = useState(0)
-  const [applicationRecords, setApplicationRecords] = useState<any[]>([])
-const [savedJobRecords, setSavedJobRecords] = useState<any[]>([])
-const [loadingApplicantData, setLoadingApplicantData] = useState(false)
 const [savingJobId, setSavingJobId] = useState<string | null>(null)
-const [applicantResumes, setApplicantResumes] = useState<ResumeRecord[]>([])
-const [resumeMode, setResumeMode] = useState<'keep' | 'replace'>('keep')
-const [resumeUpdateOpen, setResumeUpdateOpen] = useState(false)
-const [resumeUploading, setResumeUploading] = useState(false)
-const [resumeDeleting, setResumeDeleting] = useState(false)
-const [resumeOpeningId, setResumeOpeningId] = useState<string | null>(null)
+const [applicantJobId, setApplicantJobId] = useState<string | null>(null)
 
+
+ // Public platform settings (support contacts + announcement), managed by admins.
+ const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null)
+ useEffect(() => {
+  if (!supabase) return
+  let cancelled = false
+  void supabase.from('platform_settings').select('support_email, support_phone, office_address, announcement, announcement_active').eq('id', 1).maybeSingle()
+    .then(({ data, error }) => { if (!cancelled && !error && data) setSiteSettings(data as SiteSettings) })
+  return () => { cancelled = true }
+ }, [])
 
  // Open the admin area when the URL hash changes to #/admin/... (e.g. typed or bookmarked).
  useEffect(() => {
   const onHashChange = () => {
     if (isAdminHash()) setPage('admin-dashboard')
     else if (isRecruiterHash()) setPage('recruiter-dashboard')
+    else if (isApplicantHash()) setPage('applicant-dashboard')
   }
   window.addEventListener('hashchange', onHashChange)
   return () => window.removeEventListener('hashchange', onHashChange)
@@ -98,119 +101,22 @@ const [resumeOpeningId, setResumeOpeningId] = useState<string | null>(null)
 
 
 
+// On the public home page, show which jobs a signed-in applicant has saved/applied to.
 useEffect(() => {
   const client = supabase
-
-  if (page !== 'applicant-dashboard' || !client) return
-
+  if (page !== 'home' || !client) return
   let cancelled = false
-
-  const loadApplicantData = async () => {
-    setLoadingApplicantData(true)
-
-    try {
-      const {
-        data: { user },
-        error: userError,
-      } = await client.auth.getUser()
-
-      if (userError) throw userError
-
-      if (!user) {
-        if (!cancelled) {
-          setApplicationRecords([])
-          setAppliedJobIds([])
-          setApplicationCount(0)
-          setSavedJobRecords([])
-          setSavedJobs([])
-        }
-        return
-      }
-
-      const [applicationsResult, savedJobsResult, resumeResult] = await Promise.all([
-        client
-          .from('applications')
-          .select(`
-            id,
-            job_id,
-            status,
-            applied_at,
-            jobs (
-              title,
-              company,
-              location
-            )
-          `)
-          .eq('employee_id', user.id)
-          .order('applied_at', { ascending: false }),
-
-        client
-          .from('saved_jobs')
-          .select(`
-            job_id,
-            created_at,
-            jobs (
-              title,
-              company,
-              location,
-              status
-            )
-          `)
-          .eq('employee_id', user.id)
-          .order('created_at', { ascending: false }),
-        client
-          .from('resumes')
-          .select('id, employee_id, file_name, storage_path, created_at')
-          .eq('employee_id', user.id)
-          .order('created_at', { ascending: false }),
-      ])
-
-      if (cancelled) return
-
-      if (applicationsResult.error) {
-        throw new Error(
-          `Could not load applications: ${applicationsResult.error.message}`,
-        )
-      }
-
-      if (savedJobsResult.error) {
-        throw new Error(
-          `Could not load saved jobs: ${savedJobsResult.error.message}`,
-        )
-      }
-      if (resumeResult.error) {
-        throw new Error(`Could not load your resume: ${resumeResult.error.message}`)
-      }
-
-      const applications = applicationsResult.data ?? []
-      const saved = savedJobsResult.data ?? []
-
-      setApplicationRecords(applications)
-      setAppliedJobIds(applications.map((item) => item.job_id))
-      setApplicationCount(applications.length)
-
-      setSavedJobRecords(saved)
-      setSavedJobs(saved.map((item) => item.job_id))
-      setApplicantResumes((resumeResult.data ?? []) as ResumeRecord[])
-    } catch (error) {
-      if (cancelled) return
-
-      const message =
-        error instanceof Error ? error.message : 'An unexpected error occurred.'
-
-      showNotice(message, 'error')
-    } finally {
-      if (!cancelled) {
-        setLoadingApplicantData(false)
-      }
-    }
-  }
-
-  void loadApplicantData()
-
-  return () => {
-    cancelled = true
-  }
+  void client.auth.getUser().then(async ({ data: { user } }) => {
+    if (!user || cancelled) return
+    const [saved, apps] = await Promise.all([
+      client.from('saved_jobs').select('job_id').eq('employee_id', user.id),
+      client.from('applications').select('job_id').eq('employee_id', user.id),
+    ])
+    if (cancelled) return
+    if (!saved.error) setSavedJobs((saved.data ?? []).map((r) => r.job_id as string))
+    if (!apps.error) setAppliedJobIds((apps.data ?? []).map((r) => r.job_id as string))
+  })
+  return () => { cancelled = true }
 }, [page])
 
 
@@ -221,8 +127,14 @@ useEffect(() => {
 
   const showNotice = (message: string, type: NoticeType = 'info') => { setNotice(message); setNoticeType(type) }
   const clearNotice = () => setNotice('')
-  const go = (next: Page) => { if ((next !== 'admin-dashboard' && isAdminHash()) || (next !== 'recruiter-dashboard' && isRecruiterHash())) window.history.replaceState(null, '', window.location.pathname + window.location.search); setPage(next); clearNotice(); setLoading(false); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const go = (next: Page) => { if ((next !== 'admin-dashboard' && isAdminHash()) || (next !== 'recruiter-dashboard' && isRecruiterHash()) || (next !== 'applicant-dashboard' && isApplicantHash())) window.history.replaceState(null, '', window.location.pathname + window.location.search); setPage(next); clearNotice(); setLoading(false); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openLogin = (selectedRole: Role = 'applicant') => { setRole(selectedRole); go(selectedRole === 'admin' ? 'admin' : 'login') }
+
+  const enterApplicant = (jobId: string | null = null) => {
+    setApplicantJobId(jobId)
+    if (!isApplicantHash()) window.history.pushState(null, '', jobId ? '#/applicant/jobs' : '#/applicant/overview')
+    setPage('applicant-dashboard')
+  }
 
   const enterRecruiter = () => {
     if (!isRecruiterHash()) window.history.pushState(null, '', '#/recruiter/overview')
@@ -234,283 +146,23 @@ useEffect(() => {
     setPage('admin-dashboard')
   }
 
-const handleResumeUpload = async (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault()
-  clearNotice()
-  const client = supabase
-  if (!client) {
-    showNotice('Supabase is not configured.', 'error')
-    return
-  }
-  const form = event.currentTarget
-  const fileInput = form.elements.namedItem('resumeFile') as HTMLInputElement | null
-  const file = fileInput?.files?.[0]
-  if (!file) {
-    showNotice('Choose a PDF resume to upload.', 'error')
-    return
-  }
-  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-    showNotice('Please upload a PDF file.', 'error')
-    return
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    showNotice('Your resume must be 10 MB or smaller.', 'error')
-    return
-  }
-  setResumeUploading(true)
-  try {
-    const { data: { user }, error: userError } = await client.auth.getUser()
-    if (userError || !user) {
-      showNotice('Please sign in again to upload your resume.', 'error')
-      return
-    }
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const storagePath = `${user.id}/${Date.now()}-${safeName}`
-    const { error: uploadError } = await client.storage
-      .from('resumes')
-      .upload(storagePath, file, { contentType: 'application/pdf', upsert: false })
-    if (uploadError) throw uploadError
-
-    const { data: savedResume, error: insertError } = await client
-      .from('resumes')
-      .insert({
-        employee_id: user.id,
-        file_name: file.name,
-        storage_path: storagePath,
-      })
-      .select('id, employee_id, file_name, storage_path, created_at')
-      .single()
-
-    if (insertError || !savedResume) {
-      await client.storage.from('resumes').remove([storagePath])
-      throw insertError ?? new Error('Resume metadata was not returned.')
-    }
-    const uploadedResume = savedResume as ResumeRecord
-    let retainedOldResumes: ResumeRecord[] = []
-
-    if (resumeMode === 'replace' && applicantResumes.length > 0) {
-      const oldIds = applicantResumes.map((resume) => resume.id)
-      const { data: linkedApplications, error: linkedError } = await client
-        .from('applications')
-        .select('resume_id')
-        .eq('employee_id', user.id)
-        .in('resume_id', oldIds)
-      if (linkedError) throw linkedError
-      const linkedIds = new Set((linkedApplications ?? []).map((application) => application.resume_id).filter(Boolean))
-      retainedOldResumes = applicantResumes.filter((resume) => linkedIds.has(resume.id))
-      const removableResumes = applicantResumes.filter((resume) => !linkedIds.has(resume.id))
-
-      for (const oldResume of removableResumes) {
-        const { error: removeError } = await client.storage.from('resumes').remove([oldResume.storage_path])
-        if (removeError) throw removeError
-        const { error: rowDeleteError } = await client.from('resumes').delete().eq('id', oldResume.id).eq('employee_id', user.id)
-        if (rowDeleteError) throw rowDeleteError
-      }
-    } else if (resumeMode === 'keep') {
-      retainedOldResumes = applicantResumes
-    }
-
-    setApplicantResumes([uploadedResume, ...retainedOldResumes.filter((resume) => resume.id !== uploadedResume.id)])
-    form.reset()
-    setResumeUpdateOpen(false)
-    showNotice(
-      resumeMode === 'keep'
-        ? 'Resume added. Your existing resume has been kept, and the new resume will be attached to future applications.'
-        : retainedOldResumes.length > 0
-          ? 'Resume updated. The new resume is now current; older resumes attached to submitted applications were kept for recruiter access.'
-          : 'Resume replaced successfully. The new resume will be attached to future applications.',
-      'success',
-    )
-  } catch (error) {
-    showNotice(`Resume upload failed: ${error instanceof Error ? error.message : 'Unexpected error.'}`, 'error')
-  } finally {
-    setResumeUploading(false)
-  }
-}
-
-const handleDeleteResume = async (resumeToDelete: ResumeRecord) => {
-  const client = supabase
-  if (!client) return
-  if (!window.confirm(`Delete \"${resumeToDelete.file_name}\"?`)) return
-  setResumeDeleting(true)
-  try {
-    const { data: { user }, error: userError } = await client.auth.getUser()
-    if (userError || !user) throw new Error('Please sign in again.')
-    const { data: linkedApplications, error: linkedError } = await client
-      .from('applications')
-      .select('id')
-      .eq('employee_id', user.id)
-      .eq('resume_id', resumeToDelete.id)
-      .limit(1)
-    if (linkedError) throw linkedError
-    if ((linkedApplications ?? []).length > 0) {
-      throw new Error('This resume is attached to a submitted application, so it cannot be deleted without removing the resume from that application.')
-    }
-    const { error: deleteFileError } = await client.storage.from('resumes').remove([resumeToDelete.storage_path])
-    if (deleteFileError) throw deleteFileError
-    const { error: deleteRowError } = await client.from('resumes').delete().eq('id', resumeToDelete.id).eq('employee_id', user.id)
-    if (deleteRowError) throw deleteRowError
-    setApplicantResumes((current) => current.filter((resume) => resume.id !== resumeToDelete.id))
-    if (applicantResumes.length <= 1) setResumeUpdateOpen(false)
-    showNotice('Resume deleted.', 'success')
-  } catch (error) {
-    showNotice(`Could not delete resume: ${error instanceof Error ? error.message : 'Unexpected error.'}`, 'error')
-  } finally {
-    setResumeDeleting(false)
-  }
-}
-
-const handleOpenResume = async (resume: ResumeRecord | null | undefined) => {
-  const client = supabase
-  if (!client || !resume) {
-    showNotice('No resume was attached to this application.', 'info')
-    return
-  }
-  setResumeOpeningId(resume.id)
-  try {
-    // RLS must authorize this row and its storage object before a signed URL is created.
-    const { data: authorizedResume, error: readError } = await client
-      .from('resumes')
-      .select('id, employee_id, file_name, storage_path, created_at')
-      .eq('id', resume.id)
-      .maybeSingle()
-    if (readError) throw readError
-    if (!authorizedResume) throw new Error('You are not authorized to view this resume.')
-    const { data, error } = await client.storage
-      .from('resumes')
-      .createSignedUrl(authorizedResume.storage_path, 60)
-    if (error) throw error
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
-  } catch (error) {
-    showNotice(`Could not open resume: ${error instanceof Error ? error.message : 'Unexpected error.'}`, 'error')
-  } finally {
-    setResumeOpeningId(null)
-  }
-}
-
 const handleApplyJob = async (job: JobRecord) => {
-  if (!supabase) {
-    showNotice('Supabase is not configured.', 'error')
-    return
-  }
-
+  // Applying happens in the applicant dashboard so the applicant can choose a resume
+  // and the application goes through the secure applicant_apply() database function.
+  if (!supabase) { showNotice('Supabase is not configured.', 'error'); return }
   setApplyingJobId(job.id)
   clearNotice()
-
   try {
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !user) {
-      setRole('applicant')
-      go('login')
-      showNotice('Please sign in as an applicant before applying.', 'info')
-      return
-    }
-
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .maybeSingle()
-
-    if (profileError) {
-      showNotice(
-        `Could not verify your account: ${profileError.message}`,
-        'error',
-      )
-      return
-    }
-
-    if (profile?.role !== 'employee') {
-      showNotice(
-        'Only applicant accounts can apply for jobs. Please sign in with an applicant account.',
-        'error',
-      )
-      return
-    }
-
-    if (!['active', 'open', 'published'].includes(job.status)) {
-      showNotice('This job is not currently accepting applications.', 'error')
-      return
-    }
-
-    // Check whether this applicant has already applied.
-    const { data: existing, error: existingError } = await supabase
-      .from('applications')
-      .select('id')
-      .eq('job_id', job.id)
-      .eq('employee_id', user.id)
-      .maybeSingle()
-
-    if (existingError) {
-      showNotice(
-        `Could not check your previous application: ${existingError.message}`,
-        'error',
-      )
-      return
-    }
-
-    if (existing) {
-      setAppliedJobIds((current) =>
-        current.includes(job.id) ? current : [...current, job.id],
-      )
-      showNotice('You have already applied for this job.', 'info')
-      return
-    }
-
-    // Attach the applicant's latest resume, if one has been uploaded.
-    const { data: resume, error: resumeError } = await supabase
-      .from('resumes')
-      .select('id')
-      .eq('employee_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (resumeError) {
-      showNotice(`Could not check your resume: ${resumeError.message}`, 'error')
-      return
-    }
-
-    const { error: insertError } = await supabase
-      .from('applications')
-      .insert({
-        job_id: job.id,
-        employee_id: user.id,
-        resume_id: resume?.id ?? null,
-        status: 'submitted',
-      })
-
-    if (insertError) {
-      console.error('Application submission failed:', insertError)
-      showNotice(
-        `Your application could not be submitted: ${insertError.message}`,
-        'error',
-      )
-      return
-    }
-
-    setAppliedJobIds((current) =>
-      current.includes(job.id) ? current : [...current, job.id],
-    )
-    setApplicationCount((current) => current + 1)
-    showNotice(`Your application for ${job.title} was submitted successfully!`, 'success')
-  } catch (error) {
-    console.error('Unexpected application error:', error)
-    showNotice(
-      error instanceof Error
-        ? `Application failed: ${error.message}`
-        : 'An unexpected error occurred. Please try again.',
-      'error',
-    )
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { setRole('applicant'); go('login'); showNotice('Please sign in as an applicant before applying.', 'info'); return }
+    const { data: profile, error } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+    if (error) { showNotice(`Could not verify your account: ${error.message}`, 'error'); return }
+    if (profile?.role !== 'employee') { showNotice('Only applicant accounts can apply for jobs. Please sign in with an applicant account.', 'error'); return }
+    enterApplicant(job.id)
   } finally {
     setApplyingJobId(null)
   }
 }
-
 
 
   const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
@@ -560,7 +212,7 @@ const handleApplyJob = async (job: JobRecord) => {
       setNotice(''); setMobileMenuOpen(false)
       if (savedRole === 'admin') enterAdmin()
       else if (savedRole === 'recruiter') enterRecruiter()
-      else setPage('applicant-dashboard')
+      else enterApplicant()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
       console.error('Unexpected profile save error:', error)
@@ -617,7 +269,7 @@ const handleApplyJob = async (job: JobRecord) => {
       setNotice(''); setMobileMenuOpen(false)
       if (profile.role === 'admin') enterAdmin()
       else if (profile.role === 'recruiter') enterRecruiter()
-      else setPage('applicant-dashboard')
+      else enterApplicant()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) { console.error('Login error:', error); showNotice(error instanceof Error ? error.message : 'Something went wrong while signing in. Please try again.', 'error') }
     finally { setLoading(false) }
@@ -686,10 +338,6 @@ const handleApplyJob = async (job: JobRecord) => {
         current.filter((id) => id !== jobId),
       )
 
-      setSavedJobRecords((current) =>
-        current.filter((item) => item.job_id !== jobId),
-      )
-
       showNotice('Job removed from your saved list.', 'success')
     } else {
       const { error } = await client
@@ -731,380 +379,22 @@ const handleApplyJob = async (job: JobRecord) => {
 
   const renderProfile = () => {
     const isRecruiter = role === 'recruiter'
-    return <section className="subpage profile-page"><div className="section-wrap"><button type="button" className="back-link" onClick={() => (isRecruiter ? enterRecruiter() : go('applicant-dashboard'))}><ChevronRight size={16} className="back-chevron" /> Back to dashboard</button><div className="section-heading"><p className="eyebrow">{isRecruiter ? 'RECRUITER ACCOUNT' : 'APPLICANT ACCOUNT'}</p><h1>{isRecruiter ? 'Build your recruiter profile.' : 'Make your profile stand out.'}</h1><p>{isRecruiter ? 'Tell candidates about you and your company.' : 'Help employers understand your background and skills.'}</p></div>{renderNotice()}<form className="profile-form" onSubmit={handleSaveProfile}><section className="profile-card"><h2>Personal information</h2><div className="profile-grid"><label>Full name<input name="full_name" defaultValue={profileData.full_name || ''} required minLength={2} /></label><label>Phone number<input name="phone" type="tel" defaultValue={profileData.phone || ''} placeholder="+880..." /></label><label>Location<input name="location" defaultValue={profileData.location || ''} placeholder="Dhaka, Bangladesh" /></label><label>Profile photo URL<input name="profile_photo_url" type="url" defaultValue={profileData.profile_photo_url || ''} placeholder="https://..." /></label></div></section>{isRecruiter ? <section className="profile-card"><h2>Company information</h2><div className="profile-grid"><label>Company name<input name="company_name" defaultValue={profileData.company_name || ''} required /></label><label>Your designation<input name="designation" defaultValue={profileData.designation || ''} placeholder="HR Manager, Recruiter..." /></label><label>Company location<input name="company_location" defaultValue={profileData.company_location || ''} /></label><label>Company website<input name="company_website" type="url" defaultValue={profileData.company_website || ''} placeholder="https://..." /></label><label>Company logo URL<input name="company_logo_url" type="url" defaultValue={profileData.company_logo_url || ''} placeholder="https://..." /></label><label className="profile-full">Company description<textarea name="company_description" rows={4} defaultValue={profileData.company_description || ''} /></label></div></section> : <section className="profile-card"><h2>Career information</h2><div className="profile-grid"><label className="profile-full">Professional headline<input name="headline" defaultValue={profileData.headline || ''} placeholder="e.g. Junior Frontend Developer" /></label><label>Education<textarea name="education" rows={3} defaultValue={profileData.education || ''} placeholder="Degree, institution, graduation year" /></label><label>Skills<textarea name="skills" rows={3} defaultValue={profileData.skills || ''} placeholder="React, communication, Excel..." /></label><label className="profile-full">Experience<textarea name="experience" rows={4} defaultValue={profileData.experience || ''} placeholder="Work history, internships, projects, achievements" /></label></div></section>}<div className="profile-actions"><button className="button button-dark" type="submit" disabled={loading}>{loading ? 'Saving...' : 'Save profile'}</button><button className="button button-outline" type="button" onClick={() => void signOut()}>Sign out</button></div></form></div></section>
+    return <section className="subpage profile-page"><div className="section-wrap"><button type="button" className="back-link" onClick={() => (isRecruiter ? enterRecruiter() : enterApplicant())}><ChevronRight size={16} className="back-chevron" /> Back to dashboard</button><div className="section-heading"><p className="eyebrow">{isRecruiter ? 'RECRUITER ACCOUNT' : 'APPLICANT ACCOUNT'}</p><h1>{isRecruiter ? 'Build your recruiter profile.' : 'Make your profile stand out.'}</h1><p>{isRecruiter ? 'Tell candidates about you and your company.' : 'Help employers understand your background and skills.'}</p></div>{renderNotice()}<form className="profile-form" onSubmit={handleSaveProfile}><section className="profile-card"><h2>Personal information</h2><div className="profile-grid"><label>Full name<input name="full_name" defaultValue={profileData.full_name || ''} required minLength={2} /></label><label>Phone number<input name="phone" type="tel" defaultValue={profileData.phone || ''} placeholder="+880..." /></label><label>Location<input name="location" defaultValue={profileData.location || ''} placeholder="Dhaka, Bangladesh" /></label><label>Profile photo URL<input name="profile_photo_url" type="url" defaultValue={profileData.profile_photo_url || ''} placeholder="https://..." /></label></div></section>{isRecruiter ? <section className="profile-card"><h2>Company information</h2><div className="profile-grid"><label>Company name<input name="company_name" defaultValue={profileData.company_name || ''} required /></label><label>Your designation<input name="designation" defaultValue={profileData.designation || ''} placeholder="HR Manager, Recruiter..." /></label><label>Company location<input name="company_location" defaultValue={profileData.company_location || ''} /></label><label>Company website<input name="company_website" type="url" defaultValue={profileData.company_website || ''} placeholder="https://..." /></label><label>Company logo URL<input name="company_logo_url" type="url" defaultValue={profileData.company_logo_url || ''} placeholder="https://..." /></label><label className="profile-full">Company description<textarea name="company_description" rows={4} defaultValue={profileData.company_description || ''} /></label></div></section> : <section className="profile-card"><h2>Career information</h2><div className="profile-grid"><label className="profile-full">Professional headline<input name="headline" defaultValue={profileData.headline || ''} placeholder="e.g. Junior Frontend Developer" /></label><label>Education<textarea name="education" rows={3} defaultValue={profileData.education || ''} placeholder="Degree, institution, graduation year" /></label><label>Skills<textarea name="skills" rows={3} defaultValue={profileData.skills || ''} placeholder="React, communication, Excel..." /></label><label className="profile-full">Experience<textarea name="experience" rows={4} defaultValue={profileData.experience || ''} placeholder="Work history, internships, projects, achievements" /></label></div></section>}<div className="profile-actions"><button className="button button-dark" type="submit" disabled={loading}>{loading ? 'Saving...' : 'Save profile'}</button><button className="button button-outline" type="button" onClick={() => void signOut()}>Sign out</button></div></form></div></section>
   }
 
-const renderApplicantDashboard = () => (
-  <section className="subpage">
-    <div className="section-wrap">
-      <div className="section-heading">
-        <p className="eyebrow">APPLICANT WORKSPACE</p>
-        <h1>Welcome, {profileData.full_name || 'Job Seeker'}!</h1>
-        <p>
-          Explore opportunities, maintain your profile, and prepare for your next interview.
-        </p>
-      </div>
+  if (page === 'applicant-dashboard') {
+    return (
+      <Suspense fallback={<div className="admin-loading" role="status">Loading your dashboard…</div>}>
+        <ApplicantApp
+          initialJobId={applicantJobId}
+          onLoginRequired={() => { setRole('applicant'); go('login'); showNotice('Please sign in with your applicant account.', 'info') }}
+          onSignedOut={() => { setProfileData({}); setSavedJobs([]); setAppliedJobIds([]); setRole('applicant'); go('home'); showNotice('You have been signed out.', 'success') }}
+          onExit={() => go('home')}
+        />
+      </Suspense>
+    )
+  }
 
-      {renderNotice()}
-
-      {/* Dashboard statistics */}
-      <div className="admin-stats-grid">
-        <article className="admin-stat-card">
-          <span className="admin-stat-icon">
-            <Bookmark size={22} />
-          </span>
-          <p>Saved jobs</p>
-          <strong>{savedJobs.length}</strong>
-          <small>Saved to your account</small>
-        </article>
-
-        <article className="admin-stat-card">
-          <span className="admin-stat-icon">
-            <FileText size={22} />
-          </span>
-          <p>Applications</p>
-          <strong>{applicationCount}</strong>
-          <small>Jobs you have applied for</small>
-        </article>
-
-        <article className="admin-stat-card">
-          <span className="admin-stat-icon">
-            <CheckCircle2 size={22} />
-          </span>
-          <p>Profile</p>
-          <strong>
-            {profileData.full_name ? 'Started' : 'Incomplete'}
-          </strong>
-          <small>Keep your career information updated</small>
-        </article>
-      </div>
-
-      {/* Resume management */}
-      <div className="admin-panel">
-        <h2><FileText size={20} /> My Resume</h2>
-        <p className="muted-copy">Upload a PDF (maximum 10 MB). Your latest resume will be attached automatically to new job applications.</p>
-
-        {applicantResumes.length > 0 && (
-          <div className="resume-list">
-            {applicantResumes.map((resume, index) => (
-              <div className="applicant-card" key={resume.id}>
-                <div className="applicant-card-header">
-                  <div>
-                    <h3>{resume.file_name}</h3>
-                    <p className="muted-copy">Uploaded {new Date(resume.created_at).toLocaleDateString()}</p>
-                    {index === 0 ? <span className="job-tag">Current resume</span> : <span className="job-tag">Previous resume · retained for application history</span>}
-                  </div>
-                  <span className="job-tag">PDF</span>
-                </div>
-                <div className="profile-actions">
-                  <button type="button" className="button button-outline" disabled={resumeOpeningId === resume.id} onClick={() => void handleOpenResume(resume)}>
-                    {resumeOpeningId === resume.id ? 'Opening...' : 'View resume'}
-                  </button>
-                  <button type="button" className="button button-outline" disabled={resumeDeleting} onClick={() => void handleDeleteResume(resume)}>
-                    <Trash2 size={16} /> {resumeDeleting ? 'Deleting...' : 'Delete resume'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <button
-          type="button"
-          className="button button-dark"
-          aria-expanded={resumeUpdateOpen}
-          onClick={() => {
-            setResumeMode('keep')
-            setResumeUpdateOpen((open) => !open)
-          }}
-          style={{ marginTop: 12 }}
-        >
-          {resumeUpdateOpen ? 'Cancel' : applicantResumes.length > 0 ? 'Update resume' : 'Upload resume'}
-        </button>
-
-        {resumeUpdateOpen && (
-          <form className="contact-card" onSubmit={handleResumeUpload} style={{ marginTop: 16 }}>
-            {applicantResumes.length > 0 && (
-              <fieldset className="resume-choice-group" style={{ border: 0, padding: 0, margin: '0 0 18px' }}>
-                <legend style={{ fontWeight: 700, marginBottom: 12 }}>What would you like to do?</legend>
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
-                  <input type="radio" name="resumeMode" value="keep" checked={resumeMode === 'keep'} onChange={() => setResumeMode('keep')} />
-                  <span><strong>Keep the existing resume and add another</strong><br /><span className="muted-copy">Both resumes will be kept. The newly uploaded resume becomes the default for future applications.</span></span>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                  <input type="radio" name="resumeMode" value="replace" checked={resumeMode === 'replace'} onChange={() => setResumeMode('replace')} />
-                  <span><strong>Replace the existing resume</strong><br /><span className="muted-copy">The new resume becomes your current resume. Older resumes already attached to submitted applications are retained so recruiters can still access them.</span></span>
-                </label>
-              </fieldset>
-            )}
-            <label htmlFor="resume-file">Choose resume (PDF)</label>
-            <input id="resume-file" name="resumeFile" type="file" accept="application/pdf,.pdf" required />
-            <button type="submit" className="button button-dark" disabled={resumeUploading}>
-              {resumeUploading ? 'Uploading...' : applicantResumes.length === 0 ? 'Upload resume' : resumeMode === 'keep' ? 'Upload and keep both' : 'Upload and replace'}
-            </button>
-          </form>
-        )}
-      </div>
-
-      {profileData.id && <ApplicantUpdates userId={profileData.id} />}
-
-      {/* My Applications */}
-      <div className="admin-panel">
-        <h2>My Applications</h2>
-        <p className="muted-copy">
-          Track the jobs you have applied for and check each application status.
-        </p>
-
-        {loadingApplicantData ? (
-          <p>Loading your applications...</p>
-        ) : applicationRecords.length === 0 ? (
-          <p className="muted-copy">
-            You have not applied for any jobs yet. Browse available jobs to get started.
-          </p>
-        ) : (
-          <div className="job-grid">
-            {applicationRecords.map((application) => {
-              const job = Array.isArray(application.jobs)
-                ? application.jobs[0]
-                : application.jobs
-
-              return (
-                <article className="job-card" key={application.id}>
-                  <div className="job-card-top">
-                    <div className="company-symbol">
-                      <Briefcase size={22} />
-                    </div>
-                    <span className="job-tag">
-                      {APPLICATION_STATUS_LABEL[application.status] ?? application.status ?? 'Submitted'}
-                    </span>
-                  </div>
-
-                  <h3>{job?.title || 'Job listing unavailable'}</h3>
-                  <p className="company-name">
-                    {job?.company || 'Company unavailable'}
-                  </p>
-
-                  <div className="job-meta">
-                    <span>
-                      {job?.location || 'Location not specified'}
-                    </span>
-                  </div>
-
-                  <p className="muted-copy">
-                    Applied on:{' '}
-                    {application.applied_at
-                      ? new Date(application.applied_at).toLocaleDateString()
-                      : 'Date unavailable'}
-                  </p>
-                </article>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Saved Jobs */}
-      <div className="admin-panel">
-        <h2>Saved Jobs</h2>
-        <p className="muted-copy">
-          Return to your bookmarked opportunities whenever you need them.
-        </p>
-
-        {loadingApplicantData ? (
-          <p>Loading your saved jobs...</p>
-        ) : savedJobRecords.length === 0 ? (
-          <p className="muted-copy">
-            You have not saved any jobs yet. Use the bookmark icon on a job to save it.
-          </p>
-        ) : (
-          <div className="job-grid">
-            {savedJobRecords.map((saved) => {
-              const job = Array.isArray(saved.jobs)
-                ? saved.jobs[0]
-                : saved.jobs
-
-              const liveJob = publicJobs.find(
-                (item) => item.id === saved.job_id,
-              )
-
-              const alreadyApplied = appliedJobIds.includes(saved.job_id)
-
-              return (
-                <article className="job-card" key={saved.job_id}>
-                  <div className="job-card-top">
-                    <div className="company-symbol">
-                      <Briefcase size={22} />
-                    </div>
-
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label="Remove saved job"
-                      disabled={savingJobId === saved.job_id}
-                      onClick={() => void toggleSavedJob(saved.job_id)}
-                    >
-                      <Bookmark size={19} fill="currentColor" />
-                    </button>
-                  </div>
-
-                  <h3>{job?.title || 'Job listing unavailable'}</h3>
-                  <p className="company-name">
-                    {job?.company || 'Company unavailable'}
-                  </p>
-
-                  <div className="job-meta">
-                    <span>
-                      {job?.location || 'Location not specified'}
-                    </span>
-                  </div>
-
-                  <p className="muted-copy">
-                    Saved on:{' '}
-                    {saved.created_at
-                      ? new Date(saved.created_at).toLocaleDateString()
-                      : 'Date unavailable'}
-                  </p>
-
-                  {liveJob && liveJob.status === 'active' && (
-                    <button
-                      type="button"
-                      className="button button-dark"
-                      disabled={alreadyApplied || applyingJobId === liveJob.id}
-                      onClick={() => void handleApplyJob(liveJob)}
-                    >
-                      {applyingJobId === liveJob.id
-                        ? 'Applying...'
-                        : alreadyApplied
-                          ? 'Already applied'
-                          : 'Apply now'}
-                      {!alreadyApplied && <ArrowRight size={17} />}
-                    </button>
-                  )}
-                </article>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Quick actions */}
-      <div className="admin-panel">
-        <h2>Quick actions</h2>
-        <div className="profile-actions">
-          <button
-            type="button"
-            className="button button-dark"
-            onClick={() => go('home')}
-          >
-            Browse jobs <ArrowRight size={17} />
-          </button>
-
-          <button
-            type="button"
-            className="button button-outline"
-            onClick={() => go('profile')}
-          >
-            Edit profile
-          </button>
-
-          <button
-            type="button"
-            className="button button-outline"
-            onClick={() => go('practice')}
-          >
-            Interview practice
-          </button>
-
-          <button
-            type="button"
-            className="button button-outline"
-            onClick={() => void signOut()}
-          >
-            Sign out
-          </button>
-        </div>
-      </div>
-
-      {/* Recommended live jobs */}
-      <div className="admin-panel">
-        <h2>Recommended opportunities</h2>
-        <p className="muted-copy">
-          Browse live jobs published by recruiters.
-        </p>
-
-        <div className="job-grid">
-          {publicJobs.length === 0 ? (
-            <p className="muted-copy">
-              No live jobs are available right now. Please check back later.
-            </p>
-          ) : (
-            publicJobs.map((job) => {
-              const alreadyApplied = appliedJobIds.includes(job.id)
-              const alreadySaved = savedJobs.includes(job.id)
-
-              return (
-                <article className="job-card" key={job.id}>
-                  <div className="job-card-top">
-                    <div className="company-symbol">
-                      <Briefcase size={22} />
-                    </div>
-
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={
-                        alreadySaved ? 'Unsave job' : 'Save job'
-                      }
-                      disabled={savingJobId === job.id}
-                      onClick={() => void toggleSavedJob(job.id)}
-                    >
-                      <Bookmark
-                        size={19}
-                        fill={alreadySaved ? 'currentColor' : 'none'}
-                      />
-                    </button>
-                  </div>
-
-                  <span className="job-tag">Live job</span>
-                  <h3>{job.title}</h3>
-                  <p className="company-name">{job.company}</p>
-
-                  <div className="job-meta">
-                    <span>
-                      {job.location || 'Location not specified'}
-                    </span>
-                  </div>
-
-                  <div className="job-card-bottom">
-                    <span className="demo-label">Published job</span>
-
-                    <button
-                      type="button"
-                      className="button button-dark button-small"
-                      disabled={
-                        alreadyApplied || applyingJobId === job.id
-                      }
-                      onClick={() => void handleApplyJob(job)}
-                    >
-                      {applyingJobId === job.id
-                        ? 'Applying...'
-                        : alreadyApplied
-                          ? 'Applied'
-                          : 'Apply now'}
-                    </button>
-                  </div>
-                </article>
-              )
-            })
-          )}
-        </div>
-      </div>
-    </div>
-  </section>
-)
-
-
- 
   if (page === 'recruiter-dashboard') {
     return (
       <Suspense fallback={<div className="admin-loading" role="status">Loading recruiter dashboard…</div>}>
@@ -1131,6 +421,7 @@ const renderApplicantDashboard = () => (
 
   return <div className="app-shell">
     {!isSupabaseConfigured && <div className="setup-banner"><span className="setup-dot" /> Demo mode: Connect your Supabase settings to enable account features.</div>}
+    {siteSettings?.announcement_active && siteSettings.announcement && <div className="setup-banner announcement-banner" role="status"><MessageCircle size={15} /> {siteSettings.announcement}</div>}
     <header className="site-header"><div className="header-inner"><button type="button" className="brand" onClick={() => go('home')} aria-label="Job Hunt home"><span className="brand-mark"><Briefcase size={22} /></span><span>Job<span className="brand-light">Hunt</span></span></button><button type="button" className="menu-toggle" onClick={() => setMobileMenuOpen((open) => !open)} aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen}>{mobileMenuOpen ? <X size={23} /> : <Menu size={23} />}</button><nav className={`main-nav${mobileMenuOpen ? ' nav-open' : ''}`} aria-label="Main navigation"><button type="button" className="nav-link" onClick={() => go('home')}>Home</button><button type="button" className="nav-link" onClick={() => go('practice')}>Interview Practice</button><button type="button" className="nav-link" onClick={() => go('contact')}>Contact Us</button><button type="button" className="button button-dark button-small" onClick={() => openLogin('applicant')}>Sign in <ArrowRight size={16} /></button></nav></div></header>
     <main>
       {page === 'home' && <>
@@ -1282,10 +573,10 @@ const renderApplicantDashboard = () => (
         <section className="practice-promo"><div className="section-wrap practice-promo-inner"><div><span className="practice-icon"><MessageCircle size={25} /></span><p className="eyebrow">INTERVIEW PRACTICE LAB</p><h2>Prepare today. Shine tomorrow.</h2><p>Practise common interview questions, organize your thoughts, and build confidence before your next interview.</p><button type="button" className="button button-dark" onClick={() => go('practice')}>Start practising <ArrowRight size={17} /></button></div><div className="practice-decoration" aria-hidden="true"><div className="practice-orbit" /><div className="practice-bubble"><MessageCircle size={34} /><span>You've got this!</span></div><div className="practice-bubble bubble-secondary"><CheckCircle2 size={24} /><span>Keep growing</span></div></div></div></section>
         <section className="bottom-cta"><div className="section-wrap bottom-cta-inner"><div><p className="eyebrow">READY FOR WHAT'S NEXT?</p><h2>Your next opportunity starts with one step.</h2><p>Sign in and get ready for your next career move.</p></div><button type="button" className="button button-light" onClick={() => openLogin('applicant')}>Get started <ArrowRight size={17} /></button></div></section>
       </>}
-      {page === 'login' && renderLogin()}{page === 'register' && renderRegister()}{page === 'admin' && renderLogin()}{page === 'profile' && renderProfile()}{page === 'applicant-dashboard' && renderApplicantDashboard()}
+      {page === 'login' && renderLogin()}{page === 'register' && renderRegister()}{page === 'admin' && renderLogin()}{page === 'profile' && renderProfile()}
       {page === 'forgot' && <section className="subpage"><button type="button" className="back-link" onClick={() => go('login')}><ChevronRight size={16} className="back-chevron" /> Back to sign in</button><div className="simple-form-wrap"><div className="auth-card recovery-card"><div className="auth-mark"><Mail size={27} /></div><p className="eyebrow">ACCOUNT RECOVERY</p><h1>Forgot your password?</h1><p className="muted-copy">Enter your account email address and we'll request a password recovery email through Supabase.</p><form onSubmit={handleForgotPassword}><label htmlFor="recovery-email">Email address</label><input id="recovery-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required /><button type="submit" className="button button-dark full-width" disabled={loading}>{loading ? 'Sending request...' : 'Send recovery email'} {!loading && <ArrowRight size={17} />}</button></form>{renderNotice()}<div className="recovery-help"><ShieldCheck size={18} /> Check your inbox and spam folder after requesting a recovery email.</div><p className="auth-footnote">Remember your password? <button type="button" className="inline-link" onClick={() => go('login')}>Back to sign in</button></p></div></div></section>}
       {page === 'practice' && <section className="subpage practice-page"><div className="section-wrap"><div className="practice-page-heading"><p className="eyebrow"><Sparkles size={15} /> INTERVIEW PRACTICE LAB</p><h1>Practise today. Shine tomorrow.</h1><p>Work through common interview questions at your own pace. Think through your answers before your next interview.</p></div><div className="practice-workspace"><div className="question-list"><p className="eyebrow">PRACTICE QUESTIONS</p>{practiceQuestions.map((item, index) => <button type="button" key={item.question} className={`question-choice${questionIndex === index ? ' active' : ''}`} onClick={() => { setQuestionIndex(index); setPracticeAnswer(''); clearNotice() }}><span className="question-number">{`0${index + 1}`}</span><span>{item.question}</span>{questionIndex === index && <ChevronRight size={17} />}</button>)}</div><div className="answer-panel"><div className="answer-panel-top"><span>QUESTION {questionIndex + 1} OF {practiceQuestions.length}</span><span>{Math.round(((questionIndex + 1) / practiceQuestions.length) * 100)}% through</span></div><div className="practice-progress"><span style={{ width: `${((questionIndex + 1) / practiceQuestions.length) * 100}%` }} /></div><h2>{practiceQuestions[questionIndex].question}</h2><p className="answer-tips"><Sparkles size={17} /> {practiceQuestions[questionIndex].tip}</p><textarea id="practice-answer" aria-label="Your answer" rows={7} placeholder="Write your answer here. Try using a real example from your experience..." value={practiceAnswer} onChange={(e) => setPracticeAnswer(e.target.value)} /><div className="practice-actions"><button type="button" className="button button-outline" onClick={() => { setQuestionIndex((current) => Math.max(0, current - 1)); setPracticeAnswer(''); clearNotice() }} disabled={questionIndex === 0}>Previous</button><button type="button" className="button button-dark" onClick={() => { if (questionIndex < practiceQuestions.length - 1) { setQuestionIndex((current) => current + 1); setPracticeAnswer(''); clearNotice() } else showNotice('You have reached the end of the practice questions. Review your answers and keep practising!', 'success') }}>{questionIndex === practiceQuestions.length - 1 ? 'Finish practice' : 'Next question'} <ArrowRight size={17} /></button></div>{renderNotice()}<p className="practice-save-note">Your answers currently stay in this browser session and aren't saved to your account.</p></div></div></div></section>}
-      {page === 'contact' && <section className="subpage contact-page"><div className="section-wrap"><div className="section-heading"><p className="eyebrow">WE'RE HERE TO HELP</p><h1>Let's start a conversation.</h1><p>Have a question, feedback, or suggestion? Send our team a message using the form below.</p></div><div className="contact-layout"><div className="contact-detail"><span className="practice-icon"><MessageCircle size={25} /></span><h2>Let's talk</h2><p>We'd love to hear from you. Tell us how we can help improve your Job Hunt experience.</p><div className="contact-detail-item"><Mail size={19} /><span>Send us a message through the contact form.</span></div><div className="contact-detail-item"><ShieldCheck size={19} /><span>Your message will be stored in our contact messages table.</span></div><div className="admin-entry"><p>Authorized personnel only</p><button type="button" className="button button-outline" onClick={() => openLogin('admin')}><ShieldCheck size={17} /> Admin</button></div></div><div className="contact-card"><h2>Send a message</h2><p className="muted-copy">Fill in the details and our team can review your message.</p><form onSubmit={handleContact}><label htmlFor="contact-name">Full name</label><input id="contact-name" name="name" type="text" placeholder="Your name" autoComplete="name" required /><label htmlFor="contact-email">Email address</label><input id="contact-email" name="email" type="email" placeholder="you@example.com" required /><label htmlFor="contact-subject">Subject</label><input id="contact-subject" name="subject" type="text" placeholder="How can we help?" required /><label htmlFor="contact-message">Message</label><textarea id="contact-message" name="message" rows={5} placeholder="Write your message..." required /><button type="submit" className="button button-dark full-width" disabled={loading}>{loading ? 'Sending...' : 'Send message'} {!loading && <ArrowRight size={17} />}</button></form>{renderNotice()}</div></div></div></section>}
+      {page === 'contact' && <section className="subpage contact-page"><div className="section-wrap"><div className="section-heading"><p className="eyebrow">WE'RE HERE TO HELP</p><h1>Let's start a conversation.</h1><p>Have a question, feedback, or suggestion? Send our team a message using the form below.</p></div><div className="contact-layout"><div className="contact-detail"><span className="practice-icon"><MessageCircle size={25} /></span><h2>Let's talk</h2><p>We'd love to hear from you. Tell us how we can help improve your Job Hunt experience.</p><div className="contact-detail-item"><Mail size={19} /><span>Send us a message through the contact form.</span></div>{siteSettings?.support_email && <div className="contact-detail-item"><Mail size={19} /><span>Email: <a className="inline-link" href={`mailto:${siteSettings.support_email}`}>{siteSettings.support_email}</a></span></div>}{siteSettings?.support_phone && <div className="contact-detail-item"><MessageCircle size={19} /><span>Phone: <a className="inline-link" href={`tel:${siteSettings.support_phone.replace(/[^\d+]/g, '')}`}>{siteSettings.support_phone}</a></span></div>}{siteSettings?.office_address && <div className="contact-detail-item"><Building2 size={19} /><span>{siteSettings.office_address}</span></div>}<div className="contact-detail-item"><ShieldCheck size={19} /><span>Your message will be stored in our contact messages table.</span></div><div className="admin-entry"><p>Authorized personnel only</p><button type="button" className="button button-outline" onClick={() => openLogin('admin')}><ShieldCheck size={17} /> Admin</button></div></div><div className="contact-card"><h2>Send a message</h2><p className="muted-copy">Fill in the details and our team can review your message.</p><form onSubmit={handleContact}><label htmlFor="contact-name">Full name</label><input id="contact-name" name="name" type="text" placeholder="Your name" autoComplete="name" required /><label htmlFor="contact-email">Email address</label><input id="contact-email" name="email" type="email" placeholder="you@example.com" required /><label htmlFor="contact-subject">Subject</label><input id="contact-subject" name="subject" type="text" placeholder="How can we help?" required /><label htmlFor="contact-message">Message</label><textarea id="contact-message" name="message" rows={5} placeholder="Write your message..." required /><button type="submit" className="button button-dark full-width" disabled={loading}>{loading ? 'Sending...' : 'Send message'} {!loading && <ArrowRight size={17} />}</button></form>{renderNotice()}</div></div></div></section>}
     </main>
     <footer className="site-footer"><div className="section-wrap footer-main"><div className="footer-brand"><button type="button" className="brand" onClick={() => go('home')}><span className="brand-mark"><Briefcase size={21} /></span><span>Job<span className="brand-light">Hunt</span></span></button><p>Helping you take the next step in your career.</p></div><div className="footer-links"><p className="eyebrow">EXPLORE</p><button type="button" onClick={() => go('home')}>Home</button><button type="button" onClick={() => go('practice')}>Interview Practice</button><button type="button" onClick={() => go('contact')}>Contact Us</button></div><div className="footer-contact"><p className="eyebrow">GET IN TOUCH</p><p>Questions or feedback?</p><button type="button" className="inline-link" onClick={() => go('contact')}>Contact our team <ArrowRight size={15} /></button></div><div className="footer-bottom"><p>© {new Date().getFullYear()} Job Hunt. All rights reserved.</p><p>Built to support your career journey.</p></div></div></footer>
   </div>

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { ClipboardList, FileText } from 'lucide-react'
 import { useAdmin, useAsync, useDebounced } from '../hooks'
-import { cleanSearch, db, endOfDayIso, errorMessage, formatDate, formatDateTime, one, openResumeFile, startOfDayIso } from '../lib'
+import { cleanSearch, db, endOfDayIso, errorMessage, formatDate, one, openResumeFile, startOfDayIso } from '../lib'
 import type { SectionParams } from '../types'
-import { AppStatusBadge, DateInput, DetailGrid, EmptyState, ErrorBox, FilterChip, FilterSelect, Modal, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
+import { DateInput, EmptyState, ErrorBox, FilterChip, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
+import { ApplicationStatusBadge } from '../../dashboard/status'
 
 type Recruiter = { id: string; full_name: string | null; company_name: string | null }
 
@@ -30,7 +31,6 @@ export function ApplicationsPage({ params }: { params: SectionParams }) {
   const [to, setTo] = useState('')
   const [asc, setAsc] = useState(false)
   const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState<Row | null>(null)
   const [opening, setOpening] = useState<string | null>(null)
   const jobQ = useDebounced(jobTerm)
   const applicantQ = useDebounced(applicantTerm)
@@ -86,7 +86,7 @@ export function ApplicationsPage({ params }: { params: SectionParams }) {
 
   return (
     <>
-      <PageHeader title="Application management" description="Every application across all jobs. Read-only for admins so recruiter workflows are not disturbed." />
+      <PageHeader title="Application management" description="Every application across all jobs. Open one to see its history; status overrides are recorded in the audit log." />
       <Panel flush>
         <Toolbar>
           <SearchBox label="Search by job title" value={jobTerm} onChange={reset(setJobTerm)} placeholder="Job title…" />
@@ -113,7 +113,7 @@ export function ApplicationsPage({ params }: { params: SectionParams }) {
               {loading && !data ? <SkeletonRows cols={7} /> : (
                 <tbody className={loading ? 'is-loading' : ''}>
                   {(data?.rows ?? []).map((a) => (
-                    <tr key={a.id} className="adm-row-link" tabIndex={0} onClick={() => setSelected(a)} onKeyDown={(e) => { if (e.key === 'Enter') setSelected(a) }}>
+                    <tr key={a.id} className="adm-row-link" tabIndex={0} onClick={() => admin.openApplication(a.id)} onKeyDown={(e) => { if (e.key === 'Enter') admin.openApplication(a.id) }}>
                       <td className="adm-hide-lg"><code className="adm-code">{a.id.slice(0, 8)}</code></td>
                       <td>{a.applicant ? <button type="button" className="adm-link" onClick={(e) => { e.stopPropagation(); admin.openUser(a.applicant!.id) }}>{a.applicant.full_name || 'Applicant'}</button> : <span className="adm-muted">Unavailable</span>}</td>
                       <td>{a.job ? <button type="button" className="adm-link" onClick={(e) => { e.stopPropagation(); admin.openJob(a.job!.id) }}>{a.job.title}</button> : <span className="adm-muted">Unavailable</span>}</td>
@@ -122,7 +122,7 @@ export function ApplicationsPage({ params }: { params: SectionParams }) {
                         <span className="adm-cell-sub">{a.job?.company}</span>
                       </td>
                       <td className="adm-hide-sm adm-nowrap">{formatDate(a.applied_at)}</td>
-                      <td><AppStatusBadge status={a.status} /></td>
+                      <td><ApplicationStatusBadge status={a.status} /></td>
                       <td className="adm-hide-sm">
                         {a.resume ? <button type="button" className="adm-link" disabled={opening === a.resume.id} onClick={(e) => { e.stopPropagation(); void viewResume(a.resume!.id) }}><FileText size={13} /> {opening === a.resume.id ? 'Opening…' : 'View'}</button> : <span className="adm-muted">None</span>}
                       </td>
@@ -137,23 +137,6 @@ export function ApplicationsPage({ params }: { params: SectionParams }) {
         {data && <Pagination page={page} pageSize={pageSize} total={data.total} onPage={setPage} />}
       </Panel>
 
-      <Modal open={!!selected} title="Application details" onClose={() => setSelected(null)}>
-        {selected && (
-          <>
-            <DetailGrid items={[
-              ['Application ID', <code className="adm-code">{selected.id}</code>],
-              ['Status', <AppStatusBadge status={selected.status} />],
-              ['Applied', formatDateTime(selected.applied_at)],
-              ['Applicant', selected.applicant ? <button type="button" className="adm-link" onClick={() => { setSelected(null); admin.openUser(selected.applicant!.id) }}>{selected.applicant.full_name || 'Applicant'}</button> : null],
-              ['Job', selected.job ? <button type="button" className="adm-link" onClick={() => { setSelected(null); admin.openJob(selected.job!.id) }}>{selected.job.title}</button> : null],
-              ['Company', selected.job?.company],
-              ['Recruiter', selected.job?.recruiter ? <button type="button" className="adm-link" onClick={() => { setSelected(null); admin.openUser(selected.job!.recruiter!.id) }}>{selected.job.recruiter.full_name || 'Recruiter'}</button> : null],
-              ['Resume', selected.resume ? <button type="button" className="adm-link" onClick={() => void viewResume(selected.resume!.id)}>{selected.resume.file_name}</button> : 'No resume attached'],
-            ]} />
-            <p className="adm-muted adm-small">Application status is managed by the recruiter. Admins can review but not change it here.</p>
-          </>
-        )}
-      </Modal>
     </>
   )
 }

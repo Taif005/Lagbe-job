@@ -11,6 +11,7 @@ export type AdminContextValue = {
   navigate: (section: AdminSection, params?: SectionParams) => void
   openUser: (id: string) => void
   openJob: (id: string) => void
+  openApplication: (id: string) => void
   /** Increments after any mutation so lists refetch. */
   refreshKey: number
   notifyChanged: () => void

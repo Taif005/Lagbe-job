@@ -12,16 +12,18 @@ This guide explains, step by step, how to switch on the admin dashboard. Do the 
 
 | Section | What it does | Notes |
 |---|---|---|
-| Overview | Live totals, 30-day charts, recent users/jobs/applications/messages | One database call for all totals |
+| Overview | Live totals (incl. upcoming interviews), 30-day charts, recent users/jobs/applications/interviews/messages | One database call for all totals |
 | Users | Search, filter by role/status/date, sort, paginate, view, edit, change role, suspend/restore, delete | Delete only for accounts with no jobs/applications/resumes |
 | Jobs | Search, filter by status/recruiter/date, view, edit, publish, close, reopen, move to draft, delete | Delete is blocked when a job has applications — close it instead |
 | Recruiters | Company info, jobs posted, active jobs, applications received | |
 | Applicants | Career profile, application count, resume count | |
-| Applications | Filter by status, job, applicant, recruiter, resume, date | **Read-only** — recruiters own application status |
+| Applications | Filter by status, job, applicant, recruiter, resume, date. Detail panel with resume, interviews and full **history**; admin **status override** (reason required) | Overrides notify the applicant and are audit-logged |
 | Resumes | Metadata + secure 60-second signed links | Bucket stays private |
-| Reports | Registrations, jobs, applications over a date range; breakdowns; top jobs; top recruiters | Exact database counts (UTC days) |
+| Reports | Registrations, applicant vs recruiter growth, jobs, applications, interviews; group by day/week/month; status breakdowns; top jobs; top recruiters | Exact database counts (UTC days) |
 | Messages | Inbox with new/read/resolved, search, reply by email, delete | Opening a message marks it read |
-| Settings | Rows per page, sidebar preference, **system checks**, **audit log** | No fake toggles |
+| Interviews | Upcoming / past / all, search, type filter; reschedule, cancel (reason required), mark completed / no-show | Applicant notified in-app; audit-logged |
+| Audit logs | Every admin action: role/suspension changes, job edits/deletes, application overrides, interview changes, message deletes, settings changes. Filter by area, admin, date | Written by the database; read-only |
+| Settings | **Public site settings** (support email/phone/address on Contact Us, announcement banner), rows per page, sidebar, **system checks** | Every setting changes the live site |
 | My profile | Edit name/phone/location/photo, send password-reset email | |
 
 The admin area lives at `https://lagbe-job.vercel.app/#/admin/overview`. Signing in with the Admin button
@@ -57,6 +59,21 @@ It is safe to run more than once. It does **not** delete or rewrite any existing
 > If the Storage policy part fails with a permission error, create it in **Storage → Policies →
 > resumes → New policy** instead: operation **SELECT**, target role **authenticated**, policy definition
 > `bucket_id = 'resumes' and public.is_admin()`.
+
+## Step 1b — Run the admin operations migration (003)
+
+Migrations **001** (admin) and **002** (recruiter workflow) are already applied on your project. Migration 003 adds:
+
+| Change | Why |
+|---|---|
+| `admin_set_application_status`, `admin_reschedule_interview`, `admin_set_interview_status` | Admin overrides. Each checks `is_admin()`, then saves the change, the application history entry, the applicant notification and an **audit-log row** together (all or nothing). |
+| `admin_dashboard_stats()` updated | Adds upcoming / next-7-days / total interview counts. |
+| `admin_role_series`, `admin_interview_summary` | Applicant vs recruiter growth and interview reports, counted in the database. |
+| `platform_settings` table (one row) | Support email/phone/address shown on Contact Us and an optional announcement banner. Anyone can read it (it is public site text); only admins can update it; who changed it is stamped by the database and every change is audit-logged. |
+
+Run it the same way: SQL Editor → New query → paste `supabase/migrations/20261204_003_admin_operations.sql` → **Run**.
+Then run `supabase/verify_admin_operations.sql` — every row should say `ok`. In the dashboard, **Settings → System checks**
+should show all three migrations green.
 
 ## Step 2 — Verify the migration
 
@@ -200,7 +217,7 @@ git push origin main
   Supabase project by this code change).
 - I could not read your live RLS policies (that needs the secret key). The new admin policies are added
   alongside yours, so existing behaviour is preserved, but review them in **Authentication → Policies**.
-- Admins **cannot change application statuses**. The only status the app writes is `submitted`; recruiters
+- Application statuses are owned by recruiters; the admin override exists for corrections and always requires a reason.
   have no status workflow yet, so inventing one was avoided. The Applications filter lists only statuses that
   actually exist in your data.
 - Email search is not supported (emails live in Supabase Auth, not `profiles`). Emails are shown for the
@@ -208,5 +225,5 @@ git push origin main
 - Reports use UTC days. Charts group by week when the range is longer than 45 days.
 - Recruiter verification/approval does not exist in the schema and was not invented. If you want it, add a
   `verified_at` column plus an admin-only policy, similar to the suspension columns.
-- The `interviews` and `notifications` tables are not shown in the dashboard (the app does not use them yet).
+- Admins can reschedule/cancel interviews but not create them (recruiters schedule interviews for their own jobs).
 - Preferences (rows per page, collapsed sidebar) are stored in the browser, not the database.

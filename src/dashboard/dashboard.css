@@ -504,3 +504,87 @@ tbody.is-loading, ul.is-loading { opacity: 0.55; transition: opacity 0.15s; }
   .adm-row-actions { flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
   .adm-row-actions .adm-btn-icon { padding: 5px; }
 }
+
+/* =========================================================================
+   Applicant dashboard additions
+   ========================================================================= */
+.adm-nav-count-muted { background: rgba(255,255,255,0.14); color: #dfe6d4; }
+.adm-check-inline { margin: 0 0 7px; align-self: flex-end; }
+.adm-confirm-ok { background: var(--adm-green-bg); color: var(--adm-green); }
+.adm-apply-summary { display: grid; gap: 4px; }
+
+.adm-hero-search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--adm-radius); padding: 6px 6px 6px 12px; }
+.adm-hero-search > svg { color: var(--muted); flex-shrink: 0; }
+.adm .adm-hero-search input { flex: 1; min-width: 0; border: 0; height: 34px; font-size: 14px; background: transparent; box-shadow: none !important; }
+
+.adm-progress { height: 8px; border-radius: 999px; background: #eeefe9; overflow: hidden; }
+.adm-progress > span { display: block; height: 100%; background: var(--olive); border-radius: 999px; transition: width 0.3s ease; }
+.adm-checklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.adm-checklist li { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+.adm-checklist li.is-done { color: var(--adm-green); }
+.adm-checklist li:not(.is-done) svg { color: #b6bcae; }
+
+/* Job cards */
+.adm-job-list { display: grid; }
+.adm-job-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid #efefe8; }
+.adm-job-list > .adm-job-card:last-child { border-bottom: 0; }
+.adm-job-skel { display: grid; gap: 8px; }
+.adm-job-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.adm-job-title { border: 0; background: none; padding: 0; font: inherit; font-size: 14.5px; font-weight: 750; text-align: left; color: var(--ink); cursor: pointer; }
+.adm-job-title:hover { color: var(--olive-dark); text-decoration: underline; text-underline-offset: 2px; }
+.adm-job-company { font-size: 13px; color: var(--muted); font-weight: 600; }
+.adm-job-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.adm-job-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.adm-job-preview-text { font-size: 13px; color: #4a5045; margin-top: 4px !important; overflow-wrap: anywhere; }
+.adm-job-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.adm-job-actions .adm-btn-sm .adm-badge { margin: -2px -4px; }
+.adm-saved-icon { color: var(--olive); }
+.adm-match { font-size: 12px; color: var(--olive-dark); background: var(--olive-light); border-radius: 6px; padding: 2px 7px; justify-self: start; margin-top: 4px; }
+
+/* Apply dialog resume picker */
+.adm-resume-pick { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 6px; }
+.adm-resume-pick legend { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; padding: 0; }
+.adm-resume-pick label { display: flex !important; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px !important; margin: 0 !important; cursor: pointer; font-weight: 400 !important; }
+.adm-resume-pick label.is-active { border-color: var(--olive); background: var(--olive-light); }
+.adm-resume-pick label > span { display: grid; min-width: 0; }
+.adm-resume-pick input { width: auto !important; accent-color: var(--olive); margin: 0; }
+.adm-upload-btn { justify-self: start; cursor: pointer; margin-top: 4px; }
+
+/* Status explanation */
+.adm-status-explain { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--adm-radius); padding: 10px 12px; background: #f3f4ee; border: 1px solid var(--line); }
+.adm-status-explain > div { display: grid; gap: 2px; font-size: 13px; }
+.adm-status-explain > svg { margin-top: 2px; flex-shrink: 0; }
+.adm-status-shortlisted { background: var(--olive-light); border-color: #d4dec5; color: var(--olive-dark); }
+.adm-status-interview { background: var(--adm-blue-bg); border-color: #c9d9ea; color: var(--adm-blue); }
+.adm-status-hired { background: var(--adm-green-bg); border-color: #c5dfb9; color: var(--adm-green); }
+.adm-status-rejected { background: #f7f1f0; border-color: #ead6d2; color: #6e3a33; }
+
+/* Interview cards */
+.adm-iv-cards { display: grid; gap: 10px; }
+.adm-iv-card { border: 1px solid var(--line); border-radius: var(--adm-radius); padding: 11px 13px; display: grid; gap: 6px; background: #fff; }
+.adm-iv-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.adm-iv-card.is-cancelled { background: #fbf8f7; }
+.adm-iv-when { font-weight: 750; font-size: 14px; margin-top: 2px !important; }
+
+/* Resumes page */
+.adm-upload-zone { display: flex; align-items: center; gap: 12px; border: 1.5px dashed #cfd6c2; border-radius: var(--adm-radius); padding: 14px; background: #fbfbf8; flex-wrap: wrap; }
+.adm-upload-zone > svg { color: var(--olive-dark); }
+.adm-upload-zone > div { display: grid; gap: 2px; flex: 1 1 240px; }
+.adm-resume-list { list-style: none; margin: 0; padding: 0; }
+.adm-resume-list > li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid #efefe8; flex-wrap: wrap; }
+.adm-resume-list > li:last-child { border-bottom: 0; }
+.adm-resume-list > li > svg { color: var(--olive-dark); flex-shrink: 0; }
+.adm-resume-info { flex: 1 1 200px; min-width: 0; display: grid; gap: 3px; }
+
+.adm-privacy-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: #4a5045; }
+.adm-faq { display: grid; gap: 6px; }
+.adm-faq details { border: 1px solid #efefe8; border-radius: 8px; padding: 9px 12px; }
+.adm-faq summary { cursor: pointer; font-weight: 700; font-size: 13.5px; }
+.adm-faq details p { margin-top: 6px !important; font-size: 13px; color: #4a5045; }
+
+@media (max-width: 640px) {
+  .adm-job-card { flex-wrap: wrap; }
+  .adm-job-actions { flex-direction: row; width: 100%; justify-content: flex-end; }
+  .adm-hero-search { flex-wrap: wrap; }
+  .adm-hero-search .adm-btn { width: 100%; }
+}

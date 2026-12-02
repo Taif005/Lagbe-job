@@ -139,15 +139,6 @@ export function MessageStatusBadge({ status }: { status: string | null | undefin
   return <Badge>—</Badge>
 }
 
-export function AppStatusBadge({ status }: { status: string | null | undefined }) {
-  const s = (status || '').toLowerCase()
-  const tone: Tone = ['hired', 'accepted', 'offered', 'shortlisted'].includes(s) ? 'green'
-    : ['rejected', 'declined', 'withdrawn'].includes(s) ? 'red'
-    : ['interview', 'interviewing', 'reviewed', 'reviewing'].includes(s) ? 'blue'
-    : 'neutral'
-  return <Badge tone={tone}>{status || 'submitted'}</Badge>
-}
-
 export function Avatar({ name, url, size = 32 }: { name: string | null | undefined; url?: string | null; size?: number }) {
   const [failed, setFailed] = useState(false)
   const src = safeUrl(url)
