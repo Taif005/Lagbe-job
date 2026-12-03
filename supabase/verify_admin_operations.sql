@@ -23,6 +23,12 @@ select 'platform_settings policies',
 from pg_policies where tablename = 'platform_settings'
   and policyname in ('platform_settings_public_read', 'platform_settings_admin_update')
 union all
+select 'visitors can read public settings fields only',
+       case when has_column_privilege('anon', 'public.platform_settings', 'support_email', 'select')
+             and not has_column_privilege('anon', 'public.platform_settings', 'updated_by', 'select')
+             and not has_table_privilege('anon', 'public.platform_settings', 'update')
+            then 'ok' else 'CHECK GRANTS' end
+union all
 select 'admin_dashboard_stats returns interview counts',
        case when pg_get_functiondef('public.admin_dashboard_stats()'::regprocedure) like '%interviews_upcoming%'
             then 'ok' else 'OLD VERSION' end;

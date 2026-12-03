@@ -134,11 +134,11 @@ export function JobStatusBadge({ status }: { status: string | null | undefined }
 
 export function MessageStatusBadge({ status }: { status: string | null | undefined }) {
   if (status === 'resolved') return <Badge tone="green">Resolved</Badge>
-  if (status === 'read') return <Badge tone="neutral">Read</Badge>
+  if (status === 'replied') return <Badge tone="olive">Replied</Badge>
+  if (status === 'in_progress' || status === 'read') return <Badge tone="blue">In progress</Badge>
   if (status === 'new') return <Badge tone="amber">New</Badge>
   return <Badge>—</Badge>
 }
-
 export function Avatar({ name, url, size = 32 }: { name: string | null | undefined; url?: string | null; size?: number }) {
   const [failed, setFailed] = useState(false)
   const src = safeUrl(url)

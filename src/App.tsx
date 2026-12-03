@@ -304,7 +304,17 @@ const handleApplyJob = async (job: JobRecord) => {
     const element = e.currentTarget; const form = new FormData(element)
     const values = { name: String(form.get('name') || '').trim(), email: String(form.get('email') || '').trim(), subject: String(form.get('subject') || '').trim(), message: String(form.get('message') || '').trim() }
     setLoading(true)
-    try { const { error } = await supabase.from('contact_messages').insert(values); if (error) { showNotice(`Your message could not be saved: ${error.message}`, 'error'); return }; element.reset(); showNotice('Your message has been sent successfully.', 'success') }
+    if (values.name.length < 2 || values.subject.length < 3 || values.message.length < 10) { showNotice('Please enter your name, a subject (3+ characters) and a message (10+ characters).', 'error'); setLoading(false); return }
+    try {
+      // Signed-in senders are linked to their account by the database (user_id is set server-side).
+      const { error } = await supabase.from('contact_messages').insert({ ...values, name: values.name.slice(0, 120), subject: values.subject.slice(0, 150), message: values.message.slice(0, 5000) })
+      if (error) { showNotice(`Your message could not be saved: ${error.message}`, 'error'); return }
+      element.reset()
+      const { data: { session } } = await supabase.auth.getSession()
+      showNotice(session
+        ? 'Your message has been sent. You can follow the conversation and read our replies under My messages in your dashboard.'
+        : 'Your message has been sent. We will reply to the email address you entered.', 'success')
+    }
     catch { showNotice('Unable to send your message. Please try again.', 'error') }
     finally { setLoading(false) }
   }

@@ -1,6 +1,6 @@
 export type DbRole = 'employee' | 'recruiter' | 'admin'
 export type JobStatus = 'draft' | 'active' | 'closed'
-export type MessageStatus = 'new' | 'read' | 'resolved'
+export type MessageStatus = 'new' | 'in_progress' | 'replied' | 'resolved'
 
 export type AdminSection =
   | 'overview'
@@ -143,5 +143,6 @@ export type PlatformSettings = {
   announcement: string | null
   announcement_active: boolean
   updated_at: string
-  updated_by: string | null
+  /** Not readable from the app (column privileges); see the audit log for who changed settings. */
+  updated_by?: string | null
 }

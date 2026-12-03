@@ -10,6 +10,7 @@ export type ApplicantSection =
   | 'profile'
   | 'settings'
   | 'help'
+  | 'messages'
 
 export type ApplicantParams = { search?: string }
 

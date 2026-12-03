@@ -10,6 +10,7 @@ export type RecruiterSection =
   | 'notifications'
   | 'company'
   | 'settings'
+  | 'support'
 
 export type RecruiterParams = {
   jobId?: string

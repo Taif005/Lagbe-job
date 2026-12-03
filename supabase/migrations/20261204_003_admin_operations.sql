@@ -16,7 +16,8 @@
 --      interview status summary.
 --   4. platform_settings: a single row of public site settings (support
 --      contact details + an optional announcement banner). Everyone can read
---      it; only admins can change it; every change is audit-logged.
+--      the public fields only; only admins can change them; every change is
+--      audit-logged. Re-running never overwrites existing settings.
 --
 -- HOW TO RUN: Supabase Dashboard → SQL Editor → New query → paste → Run.
 -- Safe to run more than once.
@@ -335,9 +336,16 @@ create table if not exists public.platform_settings (
 insert into public.platform_settings (id) values (1) on conflict (id) do nothing;
 
 alter table public.platform_settings enable row level security;
-revoke insert, delete on public.platform_settings from anon, authenticated;
-grant select on public.platform_settings to anon, authenticated;
-grant update (support_email, support_phone, office_address, announcement, announcement_active, updated_at, updated_by)
+
+-- Column-level privileges: visitors and signed-in users can read ONLY the
+-- public site fields (updated_by — an admin's id — is not readable from the
+-- app; "who changed what" is in the admin audit log). Only the editable
+-- fields can be updated, and only admins pass the update policy below.
+-- updated_at / updated_by are set by the trigger, never by the browser.
+revoke all on public.platform_settings from anon, authenticated;
+grant select (id, support_email, support_phone, office_address, announcement, announcement_active, updated_at)
+  on public.platform_settings to anon, authenticated;
+grant update (support_email, support_phone, office_address, announcement, announcement_active)
   on public.platform_settings to authenticated;
 
 drop policy if exists "platform_settings_public_read" on public.platform_settings;

@@ -33,7 +33,7 @@ export function HelpPage() {
       const { error: err } = await db().from('contact_messages').insert({ name: a.me.full_name || 'Applicant', email: a.myEmail, subject: subject.trim().slice(0, 150), message: message.trim().slice(0, 4000) })
       if (err) throw err
       setSubject(''); setMessage('')
-      a.toast('Your message was sent to the Job Lagbe team. They will reply to your account email.', 'success')
+      a.toast('Your message was sent. Replies will appear under My messages.', 'success')
     } catch (err) {
       setError(`Your message was not sent: ${errorMessage(err)}`)
     } finally { setSending(false) }
@@ -55,7 +55,7 @@ export function HelpPage() {
         </Panel>
         <Panel title="Contact support">
           <form className="adm-form" onSubmit={submit} noValidate>
-            <p className="adm-muted adm-small">Sent as {a.me.full_name || 'you'} ({a.myEmail}). Replies go to that email.</p>
+            <p className="adm-muted adm-small">Sent as {a.me.full_name || 'you'} ({a.myEmail}). Our replies appear under <button type="button" className="adm-link" onClick={() => a.navigate('messages')}>My messages</button>, where you can also follow up.</p>
             <label className="adm-field"><span>Subject</span><input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} /></label>
             <label className="adm-field"><span>Message</span><textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={4000} /></label>
             {error && <span className="adm-field-error" role="alert">{error}</span>}

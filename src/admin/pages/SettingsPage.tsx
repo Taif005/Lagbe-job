@@ -32,7 +32,7 @@ export function SettingsPage() {
   const admin = useAdmin()
   const checks = useAsync(runChecks, [])
   const settings = useAsync(async () => {
-    const { data, error } = await db().from('platform_settings').select('*').eq('id', 1).maybeSingle()
+    const { data, error } = await db().from('platform_settings').select('id, support_email, support_phone, office_address, announcement, announcement_active, updated_at').eq('id', 1).maybeSingle()
     if (error) throw error
     return data as PlatformSettings | null
   }, [admin.refreshKey])

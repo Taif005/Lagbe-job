@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Bell, Briefcase, Building2, CalendarClock, ChevronsLeft, ChevronsRight, Home, LayoutDashboard,
-  Loader2, LogOut, Menu, PlusCircle, Settings, ShieldAlert, Star, Users, X,
+  Loader2, LogOut, Menu, PlusCircle, Settings, ShieldAlert, Star, Users, X, Inbox,
 } from 'lucide-react'
 import { db, errorMessage, loadPrefs, savePrefs, type DashboardPrefs } from '../dashboard/lib'
 import { useFeedback } from '../dashboard/Feedback'
@@ -20,6 +20,7 @@ import { InterviewsPage } from './pages/InterviewsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { CompanyProfilePage } from './pages/CompanyProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
+import { MySupportMessages } from '../dashboard/MySupportMessages'
 
 type Props = {
   onLoginRequired: () => void
@@ -45,6 +46,7 @@ const NAV: { id: RecruiterSection; label: string; icon: ReactNode; group: 'main'
   { id: 'interviews', label: 'Interviews', icon: <CalendarClock size={17} />, group: 'hire' },
   { id: 'notifications', label: 'Notifications', icon: <Bell size={17} />, group: 'hire' },
   { id: 'company', label: 'Company profile', icon: <Building2 size={17} />, group: 'account' },
+  { id: 'support', label: 'Support messages', icon: <Inbox size={17} />, group: 'account' },
   { id: 'settings', label: 'Settings', icon: <Settings size={17} />, group: 'account' },
 ]
 const GROUP_LABEL = { main: '', hire: 'Hiring', account: 'Account' } as const
@@ -208,6 +210,7 @@ export default function RecruiterApp({ onLoginRequired, onSignedOut, onExit }: P
       case 'notifications': return <NotificationsPage />
       case 'company': return <CompanyProfilePage />
       case 'settings': return <SettingsPage />
+      case 'support': return <MySupportMessages userId={ctx.me.id} userName={ctx.me.full_name} userEmail={ctx.myEmail} toast={ctx.toast} />
     }
   })()
   const company = ctx.me.company_name || 'Your company'

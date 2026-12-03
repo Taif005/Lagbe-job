@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Bell, Bookmark, Briefcase, CalendarClock, ChevronsLeft, ChevronsRight, ClipboardList, FileText, HelpCircle, Home,
-  LayoutDashboard, Loader2, LogOut, Menu, Search, Settings, ShieldAlert, UserCircle, X, MessagesSquare,
+  LayoutDashboard, Loader2, LogOut, Menu, Search, Settings, ShieldAlert, UserCircle, X, MessagesSquare, Inbox,
 } from 'lucide-react'
 import { db, errorMessage, loadPrefs, savePrefs, type DashboardPrefs } from '../dashboard/lib'
 import { useFeedback } from '../dashboard/Feedback'
@@ -23,6 +23,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HelpPage } from './pages/HelpPage'
 import { PracticePage } from './practice/PracticePage'
+import { MySupportMessages } from '../dashboard/MySupportMessages'
 
 type Props = {
   onLoginRequired: () => void
@@ -53,6 +54,7 @@ const NAV: { id: ApplicantSection; label: string; icon: ReactNode; group: 'main'
   { id: 'practice', label: 'Interview practice', icon: <MessagesSquare size={17} />, group: 'prepare' },
   { id: 'profile', label: 'My profile', icon: <UserCircle size={17} />, group: 'account' },
   { id: 'settings', label: 'Account settings', icon: <Settings size={17} />, group: 'account' },
+  { id: 'messages', label: 'My messages', icon: <Inbox size={17} />, group: 'account' },
   { id: 'help', label: 'Help & support', icon: <HelpCircle size={17} />, group: 'account' },
 ]
 const GROUP_LABEL = { main: '', track: 'My job search', prepare: 'Prepare', account: 'Account' } as const
@@ -238,6 +240,7 @@ export default function ApplicantApp({ onLoginRequired, onSignedOut, onExit, ini
       case 'settings': return <SettingsPage onSignOut={() => void signOut()} />
       case 'help': return <HelpPage />
       case 'practice': return <PracticePage />
+      case 'messages': return <MySupportMessages userId={ctx.me.id} userName={ctx.me.full_name} userEmail={ctx.myEmail} toast={ctx.toast} />
     }
   })()
 

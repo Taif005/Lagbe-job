@@ -15,6 +15,7 @@ const TARGET: Record<string, { section: ApplicantSection; label: string }> = {
   interview_scheduled: { section: 'interviews', label: 'View interviews' },
   interview_rescheduled: { section: 'interviews', label: 'View interviews' },
   interview_cancelled: { section: 'interviews', label: 'View interviews' },
+  support_reply: { section: 'messages', label: 'View conversation' },
 }
 
 export function NotificationsPage() {
