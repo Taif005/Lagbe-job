@@ -28,6 +28,7 @@ const AREAS = [
   { value: 'interviews', label: 'Interviews' },
   { value: 'contact_messages', label: 'Messages' },
   { value: 'platform_settings', label: 'Platform settings' },
+  { value: 'interview_questions', label: 'Question bank' },
 ]
 
 type Details = { changed?: string[]; before?: Record<string, unknown>; after?: Record<string, unknown>; snapshot?: Record<string, unknown>; reason?: string | null; note?: string | null; name?: string | null; job?: string | null }

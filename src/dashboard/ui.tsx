@@ -279,9 +279,9 @@ export type BarDatum = { label: string; value: number; key: string }
  * Compact single-series bar chart (no external chart library).
  * Hover/focus a bar to see its exact value; a hidden table is provided for screen readers.
  */
-export function BarChart({ data, title, height = 140, unit = '' }: { data: BarDatum[]; title: string; height?: number; unit?: string }) {
+export function BarChart({ data, title, height = 140, unit = '', summary = 'total', fixedMax }: { data: BarDatum[]; title: string; height?: number; unit?: string; summary?: 'total' | 'average'; fixedMax?: number }) {
   const [active, setActive] = useState<number | null>(null)
-  const max = Math.max(1, ...data.map((d) => d.value))
+  const max = fixedMax ?? Math.max(1, ...data.map((d) => d.value))
   const total = data.reduce((sum, d) => sum + d.value, 0)
   const tickIdx = data.length <= 1 ? [0] : [0, Math.floor((data.length - 1) / 2), data.length - 1]
   const shown = active !== null ? data[active] : null
@@ -290,10 +290,10 @@ export function BarChart({ data, title, height = 140, unit = '' }: { data: BarDa
       <figcaption className="adm-chart-head">
         <span>{title}</span>
         <span className="adm-chart-readout" aria-live="polite">
-          {shown ? <><strong>{shown.value.toLocaleString()}</strong> {unit} · {shown.label}</> : <><strong>{total.toLocaleString()}</strong> total</>}
+          {shown ? <><strong>{shown.value.toLocaleString()}</strong> {unit} · {shown.label}</> : summary === 'average' ? <><strong>{data.length ? Math.round(total / data.length) : 0}{unit}</strong> average</> : <><strong>{total.toLocaleString()}</strong> total</>}
         </span>
       </figcaption>
-      <div className="adm-chart-plot" style={{ height }} role="img" aria-label={`${title}: ${total} total over ${data.length} periods, peak ${max}`}>
+      <div className="adm-chart-plot" style={{ height }} role="img" aria-label={summary === 'average' ? `${title}: average ${data.length ? Math.round(total / data.length) : 0}${unit} over ${data.length} items` : `${title}: ${total} total over ${data.length} periods, peak ${max}`}>
         <span className="adm-chart-max" aria-hidden="true">{max.toLocaleString()}</span>
         <div className="adm-chart-bars" onMouseLeave={() => setActive(null)}>
           {data.map((d, i) => (

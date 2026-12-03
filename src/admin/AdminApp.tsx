@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3, Bell, Briefcase, Building2, ChevronsLeft, ChevronsRight, FileText, Home,
-  LayoutDashboard, Loader2, LogOut, Mail, Menu, Settings, ShieldAlert, CalendarClock, History,
+  LayoutDashboard, Loader2, LogOut, Mail, Menu, Settings, ShieldAlert, CalendarClock, History, MessagesSquare,
   UserCircle, Users, UserSearch, ClipboardList, X,
 } from 'lucide-react'
 import { AdminContext, type AdminContextValue } from './hooks'
@@ -22,6 +22,7 @@ import { MessagesPage } from './pages/MessagesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { InterviewsPage } from './pages/InterviewsPage'
 import { AuditPage } from './pages/AuditPage'
+import { QuestionBankPage } from './pages/QuestionBankPage'
 import { ApplicationDetail } from './ApplicationDetail'
 import { ProfilePage } from './pages/ProfilePage'
 import '../dashboard/dashboard.css'
@@ -51,6 +52,7 @@ const NAV: { id: AdminSection; label: string; icon: ReactNode; group: 'main' | '
   { id: 'applications', label: 'Applications', icon: <ClipboardList size={17} />, group: 'manage' },
   { id: 'resumes', label: 'Resumes', icon: <FileText size={17} />, group: 'manage' },
   { id: 'interviews', label: 'Interviews', icon: <CalendarClock size={17} />, group: 'manage' },
+  { id: 'questions', label: 'Question bank', icon: <MessagesSquare size={17} />, group: 'manage' },
   { id: 'messages', label: 'Messages', icon: <Mail size={17} />, group: 'insight' },
   { id: 'reports', label: 'Reports', icon: <BarChart3 size={17} />, group: 'insight' },
   { id: 'audit', label: 'Audit logs', icon: <History size={17} />, group: 'insight' },
@@ -224,6 +226,7 @@ export default function AdminApp({ onLoginRequired, onSignedOut, onExit }: Props
       case 'reports': return <ReportsPage />
       case 'messages': return <MessagesPage />
       case 'interviews': return <InterviewsPage key={pageKey} />
+      case 'questions': return <QuestionBankPage />
       case 'audit': return <AuditPage key={pageKey} params={params} />
       case 'settings': return <SettingsPage />
       case 'profile': return <ProfilePage />

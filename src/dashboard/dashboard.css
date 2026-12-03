@@ -588,3 +588,59 @@ tbody.is-loading, ul.is-loading { opacity: 0.55; transition: opacity 0.15s; }
   .adm-hero-search { flex-wrap: wrap; }
   .adm-hero-search .adm-btn { width: 100%; }
 }
+
+/* =========================================================================
+   Interview practice
+   ========================================================================= */
+.adm-resume-banner { align-items: center; }
+.adm-resume-banner > span { flex: 1; }
+.adm-score-ring { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; }
+.adm-score-ring svg { position: absolute; inset: 0; }
+.adm-score-ring span { font-weight: 800; font-size: 15px; }
+.adm-score-track { fill: none; stroke: #eceee6; stroke-width: 7; }
+.adm-score-value { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+.adm-score-green .adm-score-value { stroke: var(--adm-green); }
+.adm-score-olive .adm-score-value { stroke: var(--olive); }
+.adm-score-amber .adm-score-value { stroke: #c08a1e; }
+.adm-score-red .adm-score-value { stroke: #c2554a; }
+.adm-feedback { display: grid; gap: 8px; margin-top: 4px; }
+.adm-feedback-score, .adm-summary { display: flex; align-items: center; gap: 14px; }
+.adm-feedback-score > div:not(.adm-score-ring), .adm-summary > div:not(.adm-score-ring) { display: grid; gap: 3px; justify-items: start; }
+.adm-score-ring { justify-items: center; }
+.adm-feedback-score strong { font-size: 15px; }
+.adm-concepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.adm-concept-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; font-size: 13px; }
+.adm-concept-list li { display: flex; align-items: flex-start; gap: 6px; }
+.adm-concept-list li > svg { margin-top: 2px; flex-shrink: 0; }
+.adm-concept-list li.is-hit > svg { color: var(--adm-green); }
+.adm-concept-list li.is-miss > svg { color: #b0864a; }
+.adm-tips { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.adm-study { border: 1px dashed #cfd6c2; border-radius: var(--adm-radius); padding: 10px 12px; background: #fbfbf8; display: grid; gap: 6px; margin-top: 8px; }
+.adm-question-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-question-text { font-size: 18px; font-weight: 800; line-height: 1.35; margin: 8px 0 2px !important; overflow-wrap: anywhere; }
+.adm-answer-meta { display: flex; justify-content: flex-end; }
+.adm-result-list { list-style: none; margin: 0; padding: 0; }
+.adm-result-list > li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #efefe8; flex-wrap: wrap; }
+.adm-result-list > li:last-child { border-bottom: 0; }
+.adm-result-num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--olive-light); color: var(--olive-dark); font-size: 11.5px; font-weight: 800; flex-shrink: 0; }
+.adm-result-main { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; font-size: 13px; }
+.adm-cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.adm-cat-card { display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: var(--adm-radius); padding: 10px 12px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.adm-cat-card:hover { border-color: #c4ceb3; background: #fbfcf7; }
+.adm-cat-card strong { font-size: 13.5px; }
+.adm-list-static { cursor: default; }
+.adm-list-static:hover { background: transparent; }
+.adm-qbank { list-style: none; margin: 0; padding: 0; }
+.adm-qbank > li { padding: 10px 14px; border-bottom: 1px solid #efefe8; }
+.adm-qbank-row { display: flex; gap: 10px; align-items: flex-start; }
+.adm-qbank-main { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.adm-qbank-study { margin-top: 8px; }
+.adm-history-q { border: 1px solid #efefe8; border-radius: 8px; padding: 8px 10px; }
+.adm-history-q summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 650; }
+.adm-history-title { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .adm-concepts { grid-template-columns: minmax(0, 1fr); }
+  .adm-qbank-row { flex-direction: column; }
+  .adm-question-text { font-size: 16px; }
+}
+.adm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; font-size: 12px !important; }

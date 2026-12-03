@@ -5,6 +5,7 @@ export type ApplicantSection =
   | 'saved'
   | 'resumes'
   | 'interviews'
+  | 'practice'
   | 'notifications'
   | 'profile'
   | 'settings'

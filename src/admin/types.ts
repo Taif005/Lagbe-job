@@ -11,6 +11,7 @@ export type AdminSection =
   | 'applications'
   | 'resumes'
   | 'interviews'
+  | 'questions'
   | 'reports'
   | 'messages'
   | 'audit'

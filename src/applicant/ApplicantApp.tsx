@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Bell, Bookmark, Briefcase, CalendarClock, ChevronsLeft, ChevronsRight, ClipboardList, FileText, HelpCircle, Home,
-  LayoutDashboard, Loader2, LogOut, Menu, Search, Settings, ShieldAlert, UserCircle, X,
+  LayoutDashboard, Loader2, LogOut, Menu, Search, Settings, ShieldAlert, UserCircle, X, MessagesSquare,
 } from 'lucide-react'
 import { db, errorMessage, loadPrefs, savePrefs, type DashboardPrefs } from '../dashboard/lib'
 import { useFeedback } from '../dashboard/Feedback'
@@ -22,6 +22,7 @@ import { NotificationsPage } from './pages/NotificationsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HelpPage } from './pages/HelpPage'
+import { PracticePage } from './practice/PracticePage'
 
 type Props = {
   onLoginRequired: () => void
@@ -41,7 +42,7 @@ const LOGIN = '__login__'
 const PREFS_KEY = 'joblagbe.applicant.prefs'
 const HASH = '#/applicant'
 
-const NAV: { id: ApplicantSection; label: string; icon: ReactNode; group: 'main' | 'track' | 'account' }[] = [
+const NAV: { id: ApplicantSection; label: string; icon: ReactNode; group: 'main' | 'track' | 'prepare' | 'account' }[] = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={17} />, group: 'main' },
   { id: 'jobs', label: 'Browse jobs', icon: <Search size={17} />, group: 'main' },
   { id: 'applications', label: 'My applications', icon: <ClipboardList size={17} />, group: 'track' },
@@ -49,11 +50,12 @@ const NAV: { id: ApplicantSection; label: string; icon: ReactNode; group: 'main'
   { id: 'resumes', label: 'My resumes', icon: <FileText size={17} />, group: 'track' },
   { id: 'interviews', label: 'Interviews', icon: <CalendarClock size={17} />, group: 'track' },
   { id: 'notifications', label: 'Notifications', icon: <Bell size={17} />, group: 'track' },
+  { id: 'practice', label: 'Interview practice', icon: <MessagesSquare size={17} />, group: 'prepare' },
   { id: 'profile', label: 'My profile', icon: <UserCircle size={17} />, group: 'account' },
   { id: 'settings', label: 'Account settings', icon: <Settings size={17} />, group: 'account' },
   { id: 'help', label: 'Help & support', icon: <HelpCircle size={17} />, group: 'account' },
 ]
-const GROUP_LABEL = { main: '', track: 'My job search', account: 'Account' } as const
+const GROUP_LABEL = { main: '', track: 'My job search', prepare: 'Prepare', account: 'Account' } as const
 const SECTIONS = new Set<ApplicantSection>(NAV.map((n) => n.id))
 
 function sectionFromHash(): ApplicantSection {
@@ -235,6 +237,7 @@ export default function ApplicantApp({ onLoginRequired, onSignedOut, onExit, ini
       case 'profile': return <ProfilePage />
       case 'settings': return <SettingsPage onSignOut={() => void signOut()} />
       case 'help': return <HelpPage />
+      case 'practice': return <PracticePage />
     }
   })()
 
@@ -250,7 +253,7 @@ export default function ApplicantApp({ onLoginRequired, onSignedOut, onExit, ini
             <button type="button" className="adm-btn adm-btn-ghost adm-btn-icon adm-only-mobile" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button>
           </div>
           <nav className="adm-nav">
-            {(['main', 'track', 'account'] as const).map((group) => (
+            {(['main', 'track', 'prepare', 'account'] as const).map((group) => (
               <div key={group} className="adm-nav-group">
                 {GROUP_LABEL[group] && <p className="adm-nav-label">{GROUP_LABEL[group]}</p>}
                 {NAV.filter((n) => n.group === group).map((n) => (
