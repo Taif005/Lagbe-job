@@ -1731,3 +1731,105 @@ form .button {
   gap: 8px;
   text-align: center;
 }
+
+/* =========================================================================
+   Landing page — Interview Practice showcase (keyword coverage, no AI)
+   ========================================================================= */
+.practice-showcase {
+  padding: 72px 0;
+  background: var(--olive-tint);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 80px;
+}
+
+.ps-heading { max-width: 760px; }
+.ps-heading h2 { margin: 4px 0 10px; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; letter-spacing: -0.02em; }
+.ps-heading > p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.ps-noai { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px !important; color: var(--olive-dark) !important; font-size: 14px !important; font-weight: 600; }
+.ps-noai svg { margin-top: 2px; }
+.ps-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+.ps-steps { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ps-steps li { display: flex; gap: 12px; align-items: flex-start; background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.ps-steps li > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--olive); color: var(--white); font-weight: 800; font-size: 13px; flex-shrink: 0; }
+.ps-steps strong { font-size: 14.5px; }
+.ps-steps p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+
+.ps-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; margin-top: 28px; align-items: start; }
+.ps-categories h3, .ps-demo h3 { margin: 0 0 12px; font-size: 18px; }
+
+.ps-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ps-cat {
+  display: flex; align-items: center; gap: 11px; text-align: left; width: 100%;
+  background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 12px 13px;
+  font: inherit; color: var(--ink); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+}
+.ps-cat:hover { border-color: #c6cfb6; box-shadow: var(--shadow-sm); }
+.ps-cat:active { transform: translateY(1px); }
+.ps-cat:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.ps-cat-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--olive-light); color: var(--olive-dark); flex-shrink: 0; }
+.ps-cat-text { display: grid; min-width: 0; flex: 1; }
+.ps-cat-text strong { font-size: 14px; line-height: 1.3; }
+.ps-cat-text small { color: var(--muted); font-size: 12.5px; }
+.ps-cat-arrow { color: var(--muted); flex-shrink: 0; }
+.ps-cat-skeleton { height: 64px; background: linear-gradient(90deg, #eef0e8 25%, #f7f8f3 50%, #eef0e8 75%); background-size: 200% 100%; animation: ps-shimmer 1.2s infinite; cursor: default; }
+@keyframes ps-shimmer { to { background-position: -200% 0; } }
+
+.ps-demo { background: var(--white); border: 1px solid var(--line); border-radius: 18px; padding: 20px; box-shadow: var(--shadow-md); }
+.ps-demo-head { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ps-demo-tag { font-size: 12px; font-weight: 700; background: var(--olive-light); color: var(--olive-dark); border-radius: 999px; padding: 3px 10px; }
+.ps-demo-tag-muted { background: #f0f1ec; color: var(--muted); }
+.ps-demo form { margin: 0; }
+.ps-demo .ps-label { margin-top: 0; }
+.ps-demo textarea { min-height: 96px; }
+.ps-demo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ps-demo-actions .button { margin-top: 0; }
+.ps-error { margin: 8px 0 0; color: #8f2d22; font-size: 13.5px; font-weight: 600; }
+.ps-note { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+
+.ps-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.ps-result-label { margin: 0; font-size: 13px; color: var(--muted); }
+.ps-result-label em { color: var(--ink); }
+.ps-score { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.ps-score strong { font-size: 24px; line-height: 1; }
+.ps-score-name { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--olive-dark); }
+.ps-meter { height: 10px; border-radius: 999px; background: #eceee6; overflow: hidden; }
+.ps-meter > span { display: block; height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+.ps-meter-green > span { background: #2f6b2a; }
+.ps-meter-olive > span { background: var(--olive); }
+.ps-meter-amber > span { background: #c08a1e; }
+.ps-meter-red > span { background: #c2554a; }
+
+.ps-concepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ps-concepts h4 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ps-concepts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 13.5px; }
+.ps-concepts li { display: flex; gap: 6px; align-items: flex-start; }
+.ps-concepts li svg { margin-top: 3px; }
+.ps-concepts li.is-hit svg { color: #2f6b2a; }
+.ps-concepts li.is-miss svg { color: #b0864a; }
+
+.ps-model { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fbfbf8; }
+.ps-model summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.ps-model p { margin: 8px 0 0; font-size: 14px; line-height: 1.6; }
+.ps-disclaimer { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 12.5px; color: var(--muted); }
+.ps-disclaimer svg { margin-top: 2px; flex-shrink: 0; }
+
+.ps-cta { margin-top: 16px; padding: 14px; border-radius: 14px; background: var(--olive-light); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ps-cta p { margin: 0; font-size: 14px; color: var(--olive-dark); }
+.ps-cta > div { display: flex; gap: 8px; }
+
+@media (max-width: 960px) {
+  .ps-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .practice-showcase { padding: 48px 0; }
+  .ps-steps { grid-template-columns: minmax(0, 1fr); }
+  .ps-cat-grid, .ps-concepts { grid-template-columns: minmax(0, 1fr); }
+  .ps-demo { padding: 16px; }
+  .ps-actions .button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-cat-skeleton { animation: none; }
+  .ps-meter > span { transition: none; }
+}

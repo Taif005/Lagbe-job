@@ -10,6 +10,7 @@ import { QuestionBank } from './QuestionBank'
 import { PracticeHistory } from './PracticeHistory'
 import { SessionRunner } from './SessionRunner'
 import { StartDialog } from './StartDialog'
+import { takePracticeIntent } from '../../lib/practiceIntent'
 
 type View = 'home' | 'bank' | 'history'
 
@@ -42,6 +43,16 @@ export function PracticePage() {
   const [preset, setPreset] = useState<StartPreset | null>(null)
   const [version, setVersion] = useState(0)
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set())
+
+  // Arrived from the landing page ("Start practicing" / a category / "Explore questions")?
+  useEffect(() => {
+    const intent = takePracticeIntent()
+    if (!intent) return
+    if (intent.view === 'bank') setView('bank')
+    if (intent.category) setPreset({ category: intent.category })
+    else if (intent.view !== 'bank' && !sessionId) setPreset({})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const shared = useAsync(async () => {
     const [b, p] = await Promise.all([fetchBookmarks(a.me.id), fetchMyQuestionProgress(a.me.id)])

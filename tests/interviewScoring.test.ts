@@ -166,3 +166,20 @@ test('answers longer than the limit are truncated before scoring', () => {
   const r = scoreAnswer(`${padding} javascript library`, react)
   assert.equal(r.matched.find((m) => m.id === 'library'), undefined)
 })
+
+// ------------------------------------------------ public landing-page demo
+import { DEMO_QUESTION } from '../src/lib/practiceDemo.ts'
+
+test('demo: the public sample answer covers every concept (100)', () => {
+  assert.equal(scoreAnswer(DEMO_QUESTION.sampleAnswer, DEMO_QUESTION.concepts).score, 100)
+})
+
+test('demo: the example partial answer gets partial coverage', () => {
+  const r = scoreAnswer(DEMO_QUESTION.exampleAnswer, DEMO_QUESTION.concepts)
+  assert.ok(r.score > 0 && r.score < 100, `expected partial, got ${r.score}`)
+  assert.deepEqual(r.matched.map((m) => m.id).sort(), ['components', 'library'])
+})
+
+test('demo: an empty answer scores 0', () => {
+  assert.equal(scoreAnswer('', DEMO_QUESTION.concepts).score, 0)
+})

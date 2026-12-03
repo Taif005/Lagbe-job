@@ -175,3 +175,26 @@ Vercel deploys automatically. No new environment variables are needed.
   - The full practice flow was clicked through in the browser against a temporary local mock of the API (start, answer, score, skip, summary, overview, history, question bank, mobile layout).
 - **Needs you:** run migration 005 and the seed (Steps 1–2). Until then the page shows "Database setup required". Nothing in your
   Supabase project was changed by this code. Migration 003 (admin operations) is also still waiting to be applied.
+
+---
+
+## Landing page section (public)
+
+The home page's Interview Practice section (`#interview-practice`; the **Interview Practice** link in the top menu scrolls to it) is
+built by `src/components/PracticeShowcase.tsx`.
+
+- **Category cards** come from the real question bank through `public_interview_categories()` (migration 006). It returns only category
+  names and counts, with no questions, answers, keywords or user data. Until 006 is applied, the cards show the standard category list
+  with "Sign in to see questions", plus a note saying live counts aren't available.
+- **Start practicing / a category card / Explore questions** open the dashboard's Interview Practice. A signed-out visitor is sent to
+  the normal sign-in page (with a practice-specific message). The chosen category or view is remembered in this browser tab
+  (`src/lib/practiceIntent.ts`), so after signing in the start dialog opens with that category selected, or the Question bank tab opens.
+- **Public demo:** "What is React, and why is it used?" is scored by the **same** `scoreAnswer()` function. It uses an explicitly public demo
+  question (`src/lib/practiceDemo.ts`), so the protected question bank is never exposed. Demo answers aren't saved or sent anywhere. Before a
+  visitor tries, a clearly labelled example result is shown, calculated live from a sample partial answer.
+- The old standalone practice page (4 hardcoded questions) was removed; any old link to it now scrolls to this section.
+
+### Step 4 — Run migration 006 (for live category counts)
+
+SQL Editor → paste `supabase/migrations/20261207_006_public_practice_categories.sql` → **Run**.
+To check it, run `select * from public.public_interview_categories();`. It should list your categories with counts.

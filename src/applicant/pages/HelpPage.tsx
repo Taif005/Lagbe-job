@@ -10,7 +10,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: 'Why can\'t I delete a resume?', a: 'A resume you sent with an application is kept so the recruiter can always see exactly what you submitted. Resumes you never sent can be deleted.' },
   { q: 'What do the application statuses mean?', a: 'Submitted: received, not reviewed yet. Under review: the recruiter looked at it. Shortlisted: you are being considered further. Interview stage: an interview is scheduled. Hired: you were selected. Not selected: the recruiter will not move forward.' },
   { q: 'How will I know about interviews?', a: 'Scheduled interviews appear on the Interviews page and in your notifications, with the time in your own timezone and the meeting link or location. Job Lagbe does not send email or SMS.' },
-  { q: 'How do I prepare for an interview?', a: 'Re-read the job description, prepare short examples of your experience, test your meeting link early for online interviews, and try the Interview Practice Lab on the Job Lagbe home page.' },
+  { q: 'How do I prepare for an interview?', a: 'Re-read the job description, prepare short examples of your experience, test your meeting link early for online interviews, and use Interview practice (under Prepare in this dashboard) to rehearse common questions and see which key ideas your answers cover.' },
   { q: 'How do saved jobs work?', a: 'Click the bookmark icon on any job. Saved jobs are stored in your account and show whether the job is still open or you already applied.' },
 ]
 

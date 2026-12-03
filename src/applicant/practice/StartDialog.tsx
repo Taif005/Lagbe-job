@@ -23,7 +23,7 @@ export function StartDialog({ preset, onClose, onStarted }: { preset: StartPrese
   const all = useAsync(() => fetchQuestions(), [])
   const questions = all.data ?? []
   const roles = [...new Set(questions.map((q) => q.job_role).filter(Boolean) as string[])].sort()
-  const categories = [...new Set(questions.map((q) => q.category))].sort((x, y) => categoryLabel(x).localeCompare(categoryLabel(y)))
+  const categories = [...new Set([...questions.map((q) => q.category), ...(preset.category ? [preset.category] : [])])].sort((x, y) => categoryLabel(x).localeCompare(categoryLabel(y)))
 
   const pool = questions.filter((q) =>
     (category === 'all' || q.category === category) &&
@@ -66,7 +66,7 @@ export function StartDialog({ preset, onClose, onStarted }: { preset: StartPrese
       {all.error ? <ErrorBox error={all.error} onRetry={all.reload} /> : (
         <>
           <div className="adm-form-grid">
-            <FilterSelect label="Category / job area" value={category} onChange={setCategory} options={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: CATEGORY_LABEL[c] ?? c }))]} />
+            <FilterSelect label="Category / job area" value={category} onChange={setCategory} options={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c, label: CATEGORY_LABEL[c] ?? categoryLabel(c) }))]} />
             <FilterSelect label="Job role" value={role} onChange={setRole} options={[{ value: 'all', label: 'Any role' }, ...roles.map((r) => ({ value: r, label: r }))]} />
             <FilterSelect label="Difficulty" value={difficulty} onChange={setDifficulty} options={[{ value: 'all', label: 'Any difficulty' }, ...Object.entries(DIFFICULTY_LABEL).map(([value, label]) => ({ value, label }))]} />
             <FilterSelect label="Question type" value={type} onChange={setType} options={[{ value: 'all', label: 'Any type' }, ...Object.entries(TYPE_LABEL).map(([value, label]) => ({ value, label }))]} />
