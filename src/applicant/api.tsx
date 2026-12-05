@@ -4,14 +4,15 @@ import type { ApplicantProfile, Company, MyInterview, PublicJob, ResumeRow } fro
 
 /* ------------------------------------------------- statuses (applicant view)
  * Same database values as the recruiter/admin dashboards
- * (see supabase/migrations/20261203_002_recruiter_workflow.sql), with wording
+ * (migrations 002 + 008; stage order in src/lib/pipeline.ts), with wording
  * written for job seekers.
  */
 export const APPLICANT_STATUS: Record<string, { label: string; tone: Tone; explain: string }> = {
-  submitted: { label: 'Submitted', tone: 'neutral', explain: 'Your application was received. The recruiter has not reviewed it yet.' },
-  reviewed: { label: 'Under review', tone: 'amber', explain: 'The recruiter has looked at your application.' },
+  submitted: { label: 'Applied', tone: 'neutral', explain: 'Your application was received. The recruiter has not started screening it yet.' },
+  reviewed: { label: 'Screening', tone: 'amber', explain: 'The recruiter is reviewing your application.' },
   shortlisted: { label: 'Shortlisted', tone: 'olive', explain: 'Good news — the recruiter has shortlisted you for further consideration. This is not yet an interview or offer.' },
-  interview: { label: 'Interview stage', tone: 'blue', explain: 'An interview has been scheduled. Check the Interviews page for the time and details.' },
+  interview: { label: 'Interview', tone: 'blue', explain: 'You are at the interview stage. Check the Interviews page for the time and details.' },
+  offered: { label: 'Offer', tone: 'olive', explain: 'The recruiter has moved you to the offer stage. Watch your notifications and contact details for next steps from the company.' },
   hired: { label: 'Hired', tone: 'green', explain: 'Congratulations — the recruiter has marked you as hired for this role.' },
   rejected: { label: 'Not selected', tone: 'red', explain: 'The recruiter has decided not to move forward with this application.' },
 }

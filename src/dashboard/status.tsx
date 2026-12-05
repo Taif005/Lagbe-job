@@ -1,19 +1,23 @@
 import { Badge, type Tone } from './ui'
+import { PIPELINE_STATUSES, STAGE_LABEL } from '../lib/pipeline'
 
 /* ---------------------------------------------------- application statuses
- * Must match the CHECK constraint created by
- * supabase/migrations/20261203_002_recruiter_workflow.sql
+ * Must match the CHECK constraint (migrations 002 + 008). Stage names and
+ * permitted moves live in src/lib/pipeline.ts so every dashboard agrees.
  */
-export const APP_STATUSES = ['submitted', 'reviewed', 'shortlisted', 'interview', 'hired', 'rejected'] as const
+export { allowedTargets, canTransition, isDecisionMove, PIPELINE_STAGES, STAGE_LABEL } from '../lib/pipeline'
+
+export const APP_STATUSES = PIPELINE_STATUSES
 export type AppStatus = (typeof APP_STATUSES)[number]
 
 export const APP_STATUS_META: Record<AppStatus, { label: string; tone: Tone }> = {
-  submitted: { label: 'New', tone: 'amber' },
-  reviewed: { label: 'Reviewed', tone: 'neutral' },
-  shortlisted: { label: 'Shortlisted', tone: 'olive' },
-  interview: { label: 'Interview', tone: 'blue' },
-  hired: { label: 'Hired', tone: 'green' },
-  rejected: { label: 'Rejected', tone: 'red' },
+  submitted: { label: STAGE_LABEL.submitted, tone: 'amber' },
+  reviewed: { label: STAGE_LABEL.reviewed, tone: 'neutral' },
+  shortlisted: { label: STAGE_LABEL.shortlisted, tone: 'olive' },
+  interview: { label: STAGE_LABEL.interview, tone: 'blue' },
+  offered: { label: STAGE_LABEL.offered, tone: 'olive' },
+  hired: { label: STAGE_LABEL.hired, tone: 'green' },
+  rejected: { label: STAGE_LABEL.rejected, tone: 'red' },
 }
 
 export function appStatusLabel(status: string | null | undefined): string {

@@ -56,6 +56,8 @@ Vite outputs the production build into `dist/`. For Vercel, import the GitHub re
 - Interview Practice Lab (self-review starter)
 - Contact Us form UI
 - Admin login entry under Contact Us
+- In-app interview notifications (rescheduled / details updated, live via Supabase Realtime) — see [INTERVIEW_NOTIFICATIONS_SETUP.md](INTERVIEW_NOTIFICATIONS_SETUP.md) (migration 009)
+- Application pipeline: recruiter Kanban at `/#/recruiter/pipeline`, applicant progress timeline, admin recruitment overview — see [PIPELINE_SETUP.md](PIPELINE_SETUP.md) (migration 008)
 - Support messages: admin replies to Contact Us messages, users follow up under My messages — see [SUPPORT_MESSAGES_SETUP.md](SUPPORT_MESSAGES_SETUP.md) (migration 007)
 - Interview practice (keyword coverage scoring, no AI) at `/#/applicant/practice` — see [INTERVIEW_PRACTICE_SETUP.md](INTERVIEW_PRACTICE_SETUP.md); run `npm test` for the scoring tests
 - Applicant dashboard at `/#/applicant/overview` — see [APPLICANT_SETUP.md](APPLICANT_SETUP.md) for migration 004

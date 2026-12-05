@@ -1,4 +1,4 @@
-import { Archive, Briefcase, CalendarClock, CalendarPlus, ClipboardList, FilePen, Inbox, PlusCircle, RefreshCw, Rocket, Star, Users } from 'lucide-react'
+import { Archive, Briefcase, CalendarClock, CalendarPlus, ClipboardList, FilePen, Inbox, PlusCircle, RefreshCw, Rocket, SquareKanban, Star, Users } from 'lucide-react'
 import { useAsync } from '../../dashboard/hooks'
 import { db, isMissingMigration, one, relativeTime } from '../../dashboard/lib'
 import { Avatar, EmptyState, ErrorBox, JobStatusBadge, PageHeader, Panel, StatCard } from '../../dashboard/ui'
@@ -67,7 +67,7 @@ export function OverviewPage() {
         <StatCard label="Drafts" value={s?.jobs_draft} icon={<FilePen size={17} />} loading={sl} />
         <StatCard label="Closed jobs" value={s?.jobs_closed} icon={<Archive size={17} />} loading={sl} />
         <StatCard label="Applications" value={s?.applications} icon={<ClipboardList size={17} />} hint={s ? `${s.applications_7d} in last 7 days` : undefined} loading={sl} onClick={() => r.navigate('applicants')} />
-        <StatCard label="New (unreviewed)" value={s?.submitted} icon={<Inbox size={17} />} loading={sl} onClick={() => r.navigate('applicants')} />
+        <StatCard label="Applied (not screened)" value={s?.submitted} icon={<Inbox size={17} />} loading={sl} onClick={() => r.navigate('pipeline')} />
         <StatCard label="Shortlisted" value={s?.shortlisted} icon={<Star size={17} />} loading={sl} onClick={() => r.navigate('shortlisted')} />
         <StatCard label="Interviews scheduled" value={s?.interviews_scheduled} icon={<CalendarClock size={17} />} hint={s ? `${s.interviews_upcoming} upcoming · ${s.interviews_next_7d} this week` : undefined} loading={sl} onClick={() => r.navigate('interviews')} />
       </div>
@@ -113,7 +113,7 @@ export function OverviewPage() {
         ) : (
           <div className="adm-table-wrap">
             <table className="adm-table">
-              <thead><tr><th>Job</th><th>Status</th><th className="adm-num">Applicants</th><th className="adm-num adm-hide-sm">{appStatusLabel('submitted')}</th><th className="adm-num adm-hide-sm">Shortlisted</th><th className="adm-num adm-hide-md">Interview</th><th className="adm-num adm-hide-md">Hired</th></tr></thead>
+              <thead><tr><th>Job</th><th>Status</th><th className="adm-num">Applicants</th><th className="adm-num adm-hide-sm">{appStatusLabel('submitted')}</th><th className="adm-num adm-hide-sm">Shortlisted</th><th className="adm-num adm-hide-md">Interview</th><th className="adm-num adm-hide-md">Offer</th><th className="adm-num adm-hide-md">Hired</th></tr></thead>
               <tbody>
                 {(data?.jobs ?? []).map((j) => {
                   const c = (st: string) => j.applications.filter((a) => a.status === st).length
@@ -125,6 +125,7 @@ export function OverviewPage() {
                       <td className="adm-num adm-hide-sm">{c('submitted')}</td>
                       <td className="adm-num adm-hide-sm">{c('shortlisted')}</td>
                       <td className="adm-num adm-hide-md">{c('interview')}</td>
+                      <td className="adm-num adm-hide-md">{c('offered')}</td>
                       <td className="adm-num adm-hide-md">{c('hired')}</td>
                     </tr>
                   )
@@ -139,6 +140,7 @@ export function OverviewPage() {
         <div className="adm-quick">
           <button type="button" className="adm-btn adm-btn-primary" onClick={() => r.navigate('post-job')}><PlusCircle size={14} /> Post a job</button>
           <button type="button" className="adm-btn" onClick={() => r.navigate('applicants')}><Users size={14} /> Review applicants</button>
+          <button type="button" className="adm-btn" onClick={() => r.navigate('pipeline')}><SquareKanban size={14} /> Open pipeline</button>
           <button type="button" className="adm-btn" onClick={() => r.navigate('shortlisted')}><Star size={14} /> Shortlisted candidates</button>
           <button type="button" className="adm-btn" onClick={() => r.openInterviewForm(null)}><CalendarPlus size={14} /> Schedule interview</button>
         </div>

@@ -81,6 +81,7 @@ export default function ApplicantApp({ onLoginRequired, onSignedOut, onExit, ini
   const [applied, setApplied] = useState<Map<string, MyApplication>>(new Map())
   const [savingId, setSavingId] = useState<string | null>(null)
   const [unread, setUnread] = useState<number | null>(null)
+  const [unreadTick, setUnreadTick] = useState(0)
   const { toast, confirm, element: feedback } = useFeedback()
   const callbacks = useRef({ onLoginRequired, onExit })
   callbacks.current = { onLoginRequired, onExit }
@@ -165,7 +166,34 @@ export default function ApplicantApp({ onLoginRequired, onSignedOut, onExit, ini
       setUnread(n.error ? null : n.count ?? 0)
     })
     return () => { cancelled = true }
-  }, [meId, refreshKey])
+  }, [meId, refreshKey, unreadTick])
+
+  /* ------------------------- live notifications (Supabase Realtime + focus)
+   * RLS on public.notifications means this channel only ever receives the
+   * signed-in applicant's own rows (migration 009 enables Realtime for the
+   * table). If Realtime is unavailable, the unread count still refreshes when
+   * the tab regains focus, and everything is stored in the database, so it is
+   * there after a reload or a later login. */
+  useEffect(() => {
+    if (!meId) return
+    const client = db()
+    const channel = client
+      .channel(`applicant-notifications-${meId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${meId}` }, (payload) => {
+        const msg = String((payload.new as { message?: string | null }).message ?? 'You have a new notification.')
+        toast(msg.length > 160 ? `${msg.slice(0, 157)}…` : msg, 'info')
+        notifyChanged()
+      })
+      .subscribe()
+    const onVisible = () => { if (document.visibilityState === 'visible') setUnreadTick((t) => t + 1) }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      void client.removeChannel(channel)
+    }
+  }, [meId, toast, notifyChanged])
 
   const toggleSave = useCallback(async (id: string) => {
     if (!meId || savingId) return

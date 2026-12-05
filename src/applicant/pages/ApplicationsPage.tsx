@@ -6,6 +6,7 @@ import { Avatar, DateInput, EmptyState, ErrorBox, FilterSelect, PageHeader, Pagi
 import { useApplicant } from '../context'
 import { ApplicantStatusBadge, APPLICANT_STATUS, fetchCompanies, resumeLabel } from '../api'
 import type { ResumeRow } from '../types'
+import { ApplicationProgressMini } from '../ApplicationProgress'
 
 type Row = {
   id: string
@@ -74,7 +75,7 @@ export function ApplicationsPage() {
                           </div>
                         </td>
                         <td className="adm-hide-sm adm-nowrap">{formatDate(r.applied_at)}</td>
-                        <td><ApplicantStatusBadge status={r.status} /></td>
+                        <td><ApplicantStatusBadge status={r.status} /><ApplicationProgressMini status={r.status} /></td>
                         <td className="adm-hide-md">
                           {r.resume ? <span className="adm-resume-yes"><FileText size={14} /> <span className="adm-ellipsis">{resumeLabel(r.resume)}</span></span>
                             : <span className="adm-muted"><FileX size={14} className="adm-inline-icon" />{r.resume_id ? 'Unavailable' : 'None attached'}</span>}

@@ -88,6 +88,17 @@ export function InterviewForm({ target, onClose }: { target: InterviewTarget | n
     if (saving) return
     const input = validate()
     if (!input) return
+    // Same comparison the database makes: nothing changed → nothing to save or notify.
+    const sameTime = !!existing && Date.parse(existing.scheduled_at) === Date.parse(input.startsAt)
+      && (existing.ends_at ? Date.parse(existing.ends_at) : null) === Date.parse(input.endsAt)
+    if (existing) {
+      const norm = (v: string | null | undefined) => (v ?? '').trim() || null
+      const sameDetails = existing.interview_mode === input.mode
+        && norm(existing.meeting_url) === (input.mode === 'online' ? norm(input.meetingUrl) : null)
+        && norm(existing.location) === (input.mode === 'in_person' ? norm(input.location) : null)
+        && norm(existing.notes) === norm(input.notes)
+      if (sameTime && sameDetails) { r.toast('No changes to save. The applicant was not notified.', 'info'); return }
+    }
     setSaving(true)
     try {
       await r.ensureRecruiter()
@@ -100,7 +111,7 @@ export function InterviewForm({ target, onClose }: { target: InterviewTarget | n
         if (!confirmed) return
         await run({ ...input, allowOverlap: true })
       }
-      r.toast(existing ? 'Interview rescheduled. The applicant has been notified in Job Lagbe.' : 'Interview scheduled. The applicant has been notified in Job Lagbe.', 'success')
+      r.toast(existing ? (sameTime ? 'Interview details updated. The applicant has been notified in Job Lagbe.' : 'Interview rescheduled. The applicant has been notified in Job Lagbe.') : 'Interview scheduled. The applicant has been notified in Job Lagbe.', 'success')
       r.notifyChanged()
       onClose()
     } catch (e) {

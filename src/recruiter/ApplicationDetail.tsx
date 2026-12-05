@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  CalendarClock, CalendarPlus, CheckCircle2, Download, Eye, FileText, FileX, History, MapPin, Phone,
+  CalendarClock, CalendarPlus, CheckCircle2, Download, Eye, FileText, FileX, Handshake, History, MapPin, Phone,
   RotateCcw, Star, StarOff, ThumbsDown, Trophy, Video, XCircle,
 } from 'lucide-react'
 import { useAsync } from '../dashboard/hooks'
@@ -150,25 +150,28 @@ export function ApplicationDetail({ id, onClose }: { id: string; onClose: () => 
           <section className="adm-decision" aria-label="Application actions">
             <div className="adm-btn-row">
               {status === 'submitted' && (
-                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('reviewed', { success: 'Marked as reviewed.' })}><CheckCircle2 size={14} /> Mark reviewed</button>
+                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('reviewed', { success: 'Moved to screening.' })}><CheckCircle2 size={14} /> Move to screening</button>
               )}
               {(status === 'submitted' || status === 'reviewed') && (
                 <button type="button" className="adm-btn adm-btn-primary" disabled={busy} onClick={() => void changeStatus('shortlisted', { success: `${name} has been shortlisted and notified.` })}><Star size={14} /> Shortlist</button>
               )}
               {status === 'shortlisted' && (
-                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('reviewed', { confirmTitle: 'Remove from shortlist', message: `Move ${name} back to “Reviewed”? The applicant is not notified about this change.`, success: 'Removed from shortlist.' })}><StarOff size={14} /> Remove from shortlist</button>
+                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('reviewed', { confirmTitle: 'Remove from shortlist', message: `Move ${name} back to “Screening”? The applicant is not notified about this change.`, success: 'Removed from shortlist.' })}><StarOff size={14} /> Remove from shortlist</button>
               )}
               {!final && !scheduled && (
                 <button type="button" className="adm-btn" disabled={busy} onClick={() => r.openInterviewForm({ applicationId: data.id, applicantName: name, jobTitle: data.job.title })}><CalendarPlus size={14} /> Schedule interview</button>
               )}
               {(status === 'shortlisted' || status === 'interview') && (
+                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('offered', { confirmTitle: 'Move to offer', message: `Move ${name} to the offer stage for “${data.job.title}”? They get an in-app notification. No email is sent — share the offer details with them yourself.`, askNote: true, success: `${name} moved to the offer stage.` })}><Handshake size={14} /> Make offer</button>
+              )}
+              {(status === 'shortlisted' || status === 'interview' || status === 'offered') && (
                 <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('hired', { confirmTitle: 'Mark as hired', message: `Mark ${name} as hired for “${data.job.title}”? They will be notified.`, askNote: true, success: `${name} marked as hired.` })}><Trophy size={14} /> Hire</button>
               )}
               {!final && (
                 <button type="button" className="adm-btn adm-btn-danger" disabled={busy} onClick={() => void changeStatus('rejected', { confirmTitle: 'Reject application', message: `Reject ${name}'s application for “${data.job.title}”? They will receive a polite notification. Their applications to your other jobs are not affected.${scheduled ? ' Their scheduled interview stays on the calendar — cancel it separately if needed.' : ''}`, danger: true, askNote: true, success: 'Application rejected.' })}><ThumbsDown size={14} /> Reject</button>
               )}
               {final && (
-                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('reviewed', { confirmTitle: 'Reopen application', message: `Move this application from “${appStatusLabel(status)}” back to “Reviewed”? The applicant is not notified.`, success: 'Application reopened.' })}><RotateCcw size={14} /> Reopen</button>
+                <button type="button" className="adm-btn" disabled={busy} onClick={() => void changeStatus('reviewed', { confirmTitle: 'Reopen application', message: `Move this application from “${appStatusLabel(status)}” back to “Screening”? The applicant is not notified.`, success: 'Application reopened.' })}><RotateCcw size={14} /> Reopen</button>
               )}
             </div>
           </section>

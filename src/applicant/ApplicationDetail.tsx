@@ -6,6 +6,7 @@ import { DetailGrid, Drawer, ErrorBox } from '../dashboard/ui'
 import { useApplicant } from './context'
 import { ApplicantStatusBadge, APPLICANT_STATUS, resumeLabel } from './api'
 import { InterviewCard } from './InterviewCard'
+import { ApplicationProgress } from './ApplicationProgress'
 import type { MyInterview, ResumeRow } from './types'
 
 type Detail = {
@@ -59,6 +60,9 @@ export function ApplicationDetail({ id, onClose }: { id: string; onClose: () => 
   const [busy, setBusy] = useState(false)
   const status = data ? APPLICANT_STATUS[data.status] : undefined
   const changes = (data?.history ?? []).filter((h) => h.event_type !== 'submitted')
+  const reached = ['submitted', ...(data?.history ?? []).flatMap((h) => [h.from_status, h.to_status]).filter((s): s is string => !!s)]
+  const latest = changes.length ? changes[changes.length - 1] : null
+  const upcoming = (data?.interviews ?? []).filter((iv) => iv.status === 'scheduled' && iv.scheduled_at >= new Date().toISOString())
 
   const openResume = async (download: boolean) => {
     if (!data?.resume) return
@@ -76,6 +80,12 @@ export function ApplicationDetail({ id, onClose }: { id: string; onClose: () => 
             <Info size={16} />
             <div><strong>{status?.label ?? data.status}</strong><span>{status?.explain ?? 'This is the status saved by the recruiter.'}</span></div>
           </div>
+
+          <ApplicationProgress status={data.status} reached={reached} />
+          <p className="adm-muted adm-small">
+            {latest ? `Latest update: ${latest.event_type === 'status_changed' ? `moved to ${APPLICANT_STATUS[latest.to_status ?? '']?.label ?? latest.to_status}` : (EVENT_LABEL[latest.event_type] ?? latest.event_type).toLowerCase()} on ${formatDateTime(latest.created_at)}.` : `No updates since you applied on ${formatDate(data.applied_at)}.`}
+            {upcoming.length > 0 && ' You have an upcoming interview — see below.'}
+          </p>
 
           <DetailGrid items={[
             ['Job', data.job ? <button type="button" className="adm-link" onClick={() => a.openJob(data.job!.id)}>{data.job.title}</button> : 'No longer available'],

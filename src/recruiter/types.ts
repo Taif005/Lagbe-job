@@ -4,6 +4,7 @@ export type RecruiterSection =
   | 'overview'
   | 'jobs'
   | 'post-job'
+  | 'pipeline'
   | 'applicants'
   | 'shortlisted'
   | 'interviews'

@@ -65,7 +65,7 @@ export function OverviewPage() {
 
       <div className="adm-stats">
         <StatCard label="Applications" value={s?.applications} icon={<ClipboardList size={17} />} loading={loading && !s} onClick={() => a.navigate('applications')} />
-        <StatCard label="Awaiting review" value={awaiting} icon={<Inbox size={17} />} hint="Submitted or under review" loading={loading && !s} />
+        <StatCard label="Awaiting review" value={awaiting} icon={<Inbox size={17} />} hint="Applied or in screening" loading={loading && !s} />
         <StatCard label="Shortlisted" value={s?.shortlisted} icon={<Star size={17} />} loading={loading && !s} />
         <StatCard label="Upcoming interviews" value={s?.interviews_upcoming} icon={<CalendarClock size={17} />} loading={loading && !s} onClick={() => a.navigate('interviews')} />
         <StatCard label="Hired" value={s?.hired} icon={<Trophy size={17} />} loading={loading && !s} />

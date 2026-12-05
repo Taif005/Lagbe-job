@@ -4,7 +4,8 @@ import { useAdmin, useAsync, useDebounced } from '../hooks'
 import { cleanSearch, db, endOfDayIso, errorMessage, formatDate, one, openResumeFile, startOfDayIso } from '../lib'
 import type { SectionParams } from '../types'
 import { DateInput, EmptyState, ErrorBox, FilterChip, FilterSelect, PageHeader, Pagination, Panel, SearchBox, SkeletonRows, Toolbar } from '../../dashboard/ui'
-import { ApplicationStatusBadge } from '../../dashboard/status'
+import { APP_STATUSES, ApplicationStatusBadge, appStatusLabel } from '../../dashboard/status'
+import { PipelineOverview } from '../PipelineOverview'
 
 type Recruiter = { id: string; full_name: string | null; company_name: string | null }
 
@@ -82,11 +83,16 @@ export function ApplicationsPage({ params }: { params: SectionParams }) {
     try { await openResumeFile({ id }) } catch (e) { admin.toast(errorMessage(e), 'error') } finally { setOpening(null) }
   }
 
-  const statusOptions = [{ value: 'all', label: 'All statuses' }, ...(statuses.data ?? []).map((s) => ({ value: s, label: s }))]
+  const statusOptions = [{ value: 'all', label: 'All statuses' }, ...[...new Set<string>([...APP_STATUSES, ...(statuses.data ?? [])])].map((s) => ({ value: s, label: appStatusLabel(s) }))]
 
   return (
     <>
       <PageHeader title="Application management" description="Every application across all jobs. Open one to see its history; status overrides are recorded in the audit log." />
+      <PipelineOverview
+        status={status}
+        onStatus={reset(setStatus)}
+        onJob={(id, label) => { setFilters((f) => ({ ...f, jobId: id, jobLabel: label })); setPage(0) }}
+      />
       <Panel flush>
         <Toolbar>
           <SearchBox label="Search by job title" value={jobTerm} onChange={reset(setJobTerm)} placeholder="Job title…" />

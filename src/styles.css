@@ -1833,3 +1833,16 @@ form .button {
   .ps-cat-skeleton { animation: none; }
   .ps-meter > span { transition: none; }
 }
+
+/* Show/hide password */
+.password-field { position: relative; width: 100%; }
+.password-field input { padding-right: 48px; }
+.password-toggle {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: inline-grid; place-items: center; width: 36px; height: 36px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--muted, #6b6f63);
+  cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease;
+}
+.password-toggle:hover { background: rgba(101, 119, 71, 0.1); color: var(--ink); }
+.password-toggle:focus-visible { outline: 2px solid var(--olive); outline-offset: 1px; color: var(--ink); }
+.password-field input::-ms-reveal, .password-field input::-ms-clear { display: none; }

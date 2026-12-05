@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Bell, Briefcase, Building2, CalendarClock, ChevronsLeft, ChevronsRight, Home, LayoutDashboard,
-  Loader2, LogOut, Menu, PlusCircle, Settings, ShieldAlert, Star, Users, X, Inbox,
+  Loader2, LogOut, Menu, PlusCircle, Settings, ShieldAlert, SquareKanban, Star, Users, X, Inbox,
 } from 'lucide-react'
 import { db, errorMessage, loadPrefs, savePrefs, type DashboardPrefs } from '../dashboard/lib'
 import { useFeedback } from '../dashboard/Feedback'
@@ -16,6 +16,7 @@ import { OverviewPage } from './pages/OverviewPage'
 import { JobsPage } from './pages/JobsPage'
 import { PostJobPage } from './pages/PostJobPage'
 import { ApplicantsPage } from './pages/ApplicantsPage'
+import { PipelinePage } from './pages/PipelinePage'
 import { InterviewsPage } from './pages/InterviewsPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { CompanyProfilePage } from './pages/CompanyProfilePage'
@@ -41,6 +42,7 @@ const NAV: { id: RecruiterSection; label: string; icon: ReactNode; group: 'main'
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={17} />, group: 'main' },
   { id: 'jobs', label: 'My jobs', icon: <Briefcase size={17} />, group: 'main' },
   { id: 'post-job', label: 'Post a job', icon: <PlusCircle size={17} />, group: 'main' },
+  { id: 'pipeline', label: 'Pipeline', icon: <SquareKanban size={17} />, group: 'hire' },
   { id: 'applicants', label: 'Applicants', icon: <Users size={17} />, group: 'hire' },
   { id: 'shortlisted', label: 'Shortlisted', icon: <Star size={17} />, group: 'hire' },
   { id: 'interviews', label: 'Interviews', icon: <CalendarClock size={17} />, group: 'hire' },
@@ -204,6 +206,7 @@ export default function RecruiterApp({ onLoginRequired, onSignedOut, onExit }: P
       case 'overview': return <OverviewPage />
       case 'jobs': return <JobsPage key={pageKey} />
       case 'post-job': return <PostJobPage key={pageKey} editJobId={params.editJobId} />
+      case 'pipeline': return <PipelinePage key={pageKey} params={params} />
       case 'applicants': return <ApplicantsPage key={pageKey} params={params} mode="all" />
       case 'shortlisted': return <ApplicantsPage key={pageKey} params={params} mode="shortlisted" />
       case 'interviews': return <InterviewsPage key={pageKey} params={params} />
