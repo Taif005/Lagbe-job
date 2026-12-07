@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ExternalLink, Save } from 'lucide-react'
 import { db, errorMessage, safeUrl } from '../../dashboard/lib'
 import { Avatar, PageHeader, Panel } from '../../dashboard/ui'
+import { ProfilePicture } from '../../dashboard/ProfilePicture'
 import { useRecruiter } from '../context'
 
 type Fields = {
@@ -69,6 +70,9 @@ export function CompanyProfilePage() {
       <PageHeader title="Company profile" description="Shown to candidates alongside your jobs. New jobs use your company name and location by default." />
       <div className="adm-grid-2 adm-grid-2-wide">
         <Panel title="Details">
+          <h3 className="adm-h3 adm-mt0">Your profile picture</h3>
+          <ProfilePicture userId={me.id} name={f.full_name || me.full_name} url={me.profile_photo_url} onChanged={r.refreshMe} toast={r.toast} confirm={r.confirm} />
+          <h3 className="adm-h3">Company details</h3>
           <form className="adm-form" onSubmit={save} noValidate>
             <div className="adm-form-grid">
               <label className="adm-field"><span>Your name *</span><input value={f.full_name} onChange={(e) => set('full_name', e.target.value)} maxLength={LIMITS.full_name} aria-invalid={!!errors.full_name} />{err('full_name')}</label>
@@ -91,7 +95,10 @@ export function CompanyProfilePage() {
             <div><strong>{f.company_name || 'Company name'}</strong><span>{f.company_location || 'Location'}</span>{website && <a className="adm-link adm-small" href={website} target="_blank" rel="noopener noreferrer nofollow">{new URL(website).hostname} <ExternalLink size={11} /></a>}</div>
           </div>
           <p className="adm-longtext adm-mt">{f.company_description || 'Add a short description of your company.'}</p>
-          <p className="adm-muted adm-small">Recruiter: {f.full_name || '—'}{f.designation ? `, ${f.designation}` : ''}</p>
+          <div className="adm-profile-head adm-mt">
+            <Avatar name={f.full_name} url={me.profile_photo_url} size={36} />
+            <div><span className="adm-small">Recruiter: {f.full_name || '—'}{f.designation ? `, ${f.designation}` : ''}</span></div>
+          </div>
         </Panel>
       </div>
     </>

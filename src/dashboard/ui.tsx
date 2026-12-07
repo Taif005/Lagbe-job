@@ -140,11 +140,12 @@ export function MessageStatusBadge({ status }: { status: string | null | undefin
   return <Badge>—</Badge>
 }
 export function Avatar({ name, url, size = 32 }: { name: string | null | undefined; url?: string | null; size?: number }) {
-  const [failed, setFailed] = useState(false)
+  // Remember which link failed, so a new picture is shown again after a broken one.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const src = safeUrl(url)
   return (
     <span className="adm-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
-      {src && !failed ? <img src={src} alt="" onError={() => setFailed(true)} referrerPolicy="no-referrer" /> : initials(name)}
+      {src && src !== failedSrc ? <img src={src} alt="" onError={() => setFailedSrc(src)} referrerPolicy="no-referrer" /> : initials(name)}
     </span>
   )
 }

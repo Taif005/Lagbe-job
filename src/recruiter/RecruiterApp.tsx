@@ -277,7 +277,7 @@ export default function RecruiterApp({ onLoginRequired, onSignedOut, onExit }: P
               </button>
               <div className="adm-account">
                 <button type="button" className="adm-account-btn" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-haspopup="menu">
-                  <Avatar name={ctx.me.company_name || ctx.me.full_name} url={ctx.me.company_logo_url || ctx.me.profile_photo_url} size={30} />
+                  <Avatar name={ctx.me.full_name || ctx.me.company_name} url={ctx.me.profile_photo_url || ctx.me.company_logo_url} size={30} />
                   <span className="adm-account-name">{company}</span>
                 </button>
                 {menuOpen && (
